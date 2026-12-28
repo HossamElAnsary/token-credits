@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { type Db, open } from "./db";
@@ -335,5 +338,61 @@ describe("a request that is not well made is refused, and nothing is written", (
     const answer = grant(db, { userId: 99, amount: 100, key: K1, note: null });
 
     expect(answer).toEqual({ status: "invalid", reason: "user" });
+  });
+});
+
+describe("two spends at the same moment", () => {
+  // Two connections to one database file, as two requests would have.
+  // What this cannot show from one thread: two spends at the very same instant.
+  // What it does show is the mechanism the rule rests on: one write open at a time,
+  // a wait with a limit, and the second spend reading the balance the first one left.
+  test("they take turns: while one write is open the other waits, then reads the balance it left", () => {
+    const folder = mkdtempSync(join(tmpdir(), "token-credits-"));
+    const file = join(folder, "tokens.db");
+    const first = open(file);
+    const second = open(file, { waitMs: 50 });
+    seedUsers(first);
+    grant(first, { userId: SARA, amount: 70, key: K1, note: null });
+
+    // The first connection has a write open: the spend of 50 has the turn.
+    first.exec("BEGIN IMMEDIATE");
+    const whileWaiting = spend(second, {
+      userId: SARA,
+      amount: 40,
+      key: K3,
+      note: null,
+    });
+    first.exec("ROLLBACK");
+
+    // Now one after the other: together 50 and 40 are more than 70.
+    const fifty = spend(first, {
+      userId: SARA,
+      amount: 50,
+      key: K2,
+      note: null,
+    });
+    const forty = spend(second, {
+      userId: SARA,
+      amount: 40,
+      key: K3,
+      note: null,
+    });
+
+    expect(whileWaiting).toEqual({ status: "busy" }); // it waited its 50 ms and wrote nothing
+    expect(fifty).toMatchObject({ status: "done", balanceAfter: 20 });
+    expect(forty).toEqual({ status: "refused", balance: 20, amount: 40 }); // it read 20, not 70
+    const lines = first
+      .prepare(
+        "SELECT kind, amount, balance_after FROM transactions ORDER BY id",
+      )
+      .all();
+    expect(lines).toEqual([
+      { kind: "grant", amount: 70, balance_after: 70 },
+      { kind: "spend", amount: 50, balance_after: 20 },
+    ]);
+
+    first.close();
+    second.close();
+    rmSync(folder, { recursive: true });
   });
 });
