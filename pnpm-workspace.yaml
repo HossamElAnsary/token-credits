@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+
+# eslint-plugin-jsx-a11y 6.10.2 has not yet added ESLint 10 to the versions it
+# says it supports. Its rules were run on ESLint 10 here and work, so the
+# warning on every install is silenced. Remove this when the plugin catches up.
+overrides:
+  "eslint-plugin-jsx-a11y>eslint:peer": ">=9"

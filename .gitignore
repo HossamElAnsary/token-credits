@@ -1,0 +1,13 @@
+.DS_Store
+.env*
+/node_modules/
+
+# React Router
+/.react-router/
+/build/
+
+# The SQLite file: made and seeded on the first start
+/data/
+
+# A throwaway mockup from planning; the approved look is in design/
+/mockup/

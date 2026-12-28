@@ -1,0 +1,11 @@
+# What the tools generate
+build/
+.react-router/
+pnpm-lock.yaml
+
+# The approved design pages are kept exactly as they were approved
+design/
+mockup/
+
+# Copied from React Router's repository, kept as it was published
+.claude/
