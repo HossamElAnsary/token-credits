@@ -1,0 +1,65 @@
+# Instructions for coding agents
+
+A small full-stack app for managing users' token balances: grant, spend, balance and history. What it is and how to run it: [`README.md`](README.md). Why it is built this way: [`NOTES.md`](NOTES.md). Read both before changing anything.
+
+## Commands
+
+Use **pnpm**, never npm or yarn.
+
+| Command                     | What it does                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm dev`                  | The dev server, http://localhost:5173                                               |
+| `pnpm test`                 | The tests (Vitest)                                                                  |
+| `pnpm typecheck`            | Generates the route types, then runs `tsc`                                          |
+| `pnpm lint`                 | ESLint, rules in `eslint.config.js`                                                 |
+| `pnpm format`               | Prettier rewrites the files; `pnpm format:check` only reports                       |
+| `pnpm build` / `pnpm start` | The production build, and serving it                                                |
+| `pnpm verify`               | Types, lint, format check, tests and build: **run it before calling a change done** |
+
+One test file: `pnpm test app/tokens/rules.test.ts`.
+
+## The stack, and what is pinned
+
+- **React Router 7.18.8 in framework mode. Not version 8.** The four `react-router` packages are pinned exactly; do not upgrade them. `create-react-router@latest` and most recent examples are version 8.
+- **The docs for the installed version ship with the package**: `node_modules/react-router/docs/` (start with `start/framework/`). Read those before using an API; they outrank memory and the website's latest pages. The skill in `.claude/skills/react-router/` (the project's own, MIT, copied from the `v7` branch of `remix-run/react-router`) says which file to read for which task.
+- All five `future.v8_*` flags are on in `react-router.config.ts`.
+- SQLite through **better-sqlite3 with plain SQL**. No ORM, no query builder, no migration tool. The tables are one file: `app/tokens/schema.sql`.
+- Styling: **Tailwind v4**, as the framework's starter sets it up (`@tailwindcss/vite`, no config file). The design's colours, fonts and sizes are named values in `@theme` in `app/app.css`; use those names, not a raw colour in a class.
+- ESLint 10 (flat config, `eslint.config.js`) and Prettier with its defaults; the Tailwind plugin sorts the classes.
+- Tests: Vitest, configured in `vitest.config.ts`, kept apart from `vite.config.ts` on purpose so the tests never load the framework's plugin.
+
+## Where things live
+
+```
+app/tokens/      the token rules: a plain module with no framework in it
+  schema.sql     two tables and the database's own two rules
+  db.ts          open(): the connection and its settings
+  checks.ts      what a valid amount, key and note are (pure; the browser may import it)
+  rules.ts       grant() and spend(): the only place a balance changes
+  read.ts        balances, histories, one page of a table
+  seed.ts        the five users and their sample lines
+app/routes/      one file per screen: loader, action, component
+app/root.tsx     the shell around every screen
+design/          the approved look, as plain HTML pages with every value inline
+```
+
+## Rules that must hold
+
+1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action reads the form, calls `grant` or `spend`, and shows the outcome. No token rule is written in a route.
+2. **A balance changes only inside `apply()` in `rules.ts`**, inside one write transaction opened with `.immediate()`. Do not write to `users.balance` or to `transactions` anywhere else.
+3. **History lines are only added.** Never update or delete a row of `transactions`.
+4. **The idempotency key never reaches a screen**, and no loader returns it.
+5. **Tests first for anything in `app/tokens/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.
+6. Amounts are whole numbers from 1 to 1,000,000; a note is at most 60 characters; a table page is 10 rows. The limits are constants in `checks.ts` and `read.ts`.
+
+## Style
+
+- TypeScript, strict. No `any`; no type assertion that hides a real mismatch.
+- A file in `app/` is at most 300 lines, tests excepted. The linter checks it, and checks rule 1 above.
+- A helper or a component is extracted when the same thing appears a second time, not before. No abstraction with one user.
+- A long list of Tailwind classes lives inside a small component in `app/components/`, not repeated across screens.
+- Comments say why, in plain words. The owner must be able to explain every line.
+- Words on a screen are copied from `design/` exactly. Numbers are grouped (`1,000,000`) and a minus is `−` (U+2212).
+- The look follows a company's public site; its logo and its name must never appear in the app, the code or a commit message.
+- Conventional Commits (`feat(tokens): …`, `fix(ui): …`, `docs: …`), small, one concern each.
+- No new dependency without asking the owner first.
