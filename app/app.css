@@ -1,16 +1,63 @@
 @import "tailwindcss";
 
+/*
+  The approved look, as named values. Every value here is read from the pages
+  in design/. A class uses these names (bg-paper, text-stone, rounded-panel),
+  never a raw colour.
+*/
 @theme {
-  --font-sans:
-    "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  /* Tailwind's own palette is switched off, so only the design's colours exist. */
+  --color-*: initial;
+
+  --color-paper: #fffff7; /* the page */
+  --color-surface: #ffffff; /* panels, the top bar, buttons */
+  --color-ink: #0e0d0a; /* text, the main button */
+  --color-stone: #525252; /* quiet text */
+  --color-line: #e4e2d8; /* every border */
+  --color-amber: #f7b64a; /* the accent: focus ring, the arrow circle */
+
+  /* A message has a dark colour for its text and border, and a soft one behind it. */
+  --color-done: #1f5e34;
+  --color-done-soft: #e6f2e9;
+  --color-refused: #8f2a1e;
+  --color-refused-soft: #fbe9e6;
+  --color-waiting: #5a3d06;
+  --color-waiting-soft: #fdf0d5;
+  --color-busy: #3a3934;
+  --color-busy-soft: #efeee6;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Intel One Mono", ui-monospace, monospace;
+
+  /* Sizes the design uses that Tailwind's scale does not have. */
+  --text-title: 44px;
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -1.7px;
+  --text-title--font-weight: 500;
+  --text-brand: 17px;
+  --text-control: 15px;
+  --text-hint: 13px;
+
+  --radius-bar: 36px;
+  --radius-panel: 32px;
+  --radius-dialog: 28px;
+  --radius-box: 20px;
 }
 
-html,
-body {
-  @apply bg-white dark:bg-gray-950;
+@layer base {
+  body {
+    @apply bg-paper font-sans leading-normal text-ink;
+  }
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
+  a {
+    @apply text-ink underline hover:text-stone;
+  }
+
+  /* One focus ring for everything that can be reached with the keyboard. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    @apply outline-2 outline-offset-2 outline-amber;
   }
 }
