@@ -41,6 +41,8 @@ Every grant and every spend is **one write transaction**, opened as a write tran
 
 SQLite lets only one write transaction be open at a time, in the whole database. So when two spends arrive together, the second waits, and reads the balance only after the first has finished. With 70 tokens, a spend of 50 and a spend of 40 can never both see "70 is enough".
 
+As this app runs today (one server process, one connection, and a database driver that does one thing at a time), two requests never truly overlap: each grant or spend finishes before the next one starts. The write lock is what keeps the rule true the moment that changes: a second copy of the server, a script, or a background job writing to the same file.
+
 Opened the ordinary way (deferred), a transaction that reads first and writes later is still safe from overspending, but it fails with a "busy" error whenever another write got in between, instead of waiting for its turn.
 
 ### Rule two: the same spend is never charged twice
@@ -64,9 +66,25 @@ Both rules are also rules of the database, so they hold even if the code above t
 
 In normal running neither is ever triggered: the transaction checks first. If one is, it is a fault in the code, and the error is not swallowed.
 
+### From the page: a confirmation, one key per decision, and "no answer"
+
+- **A confirmation first.** "Spend" and "Grant" send nothing. They check the amount in the browser (the same check the server runs again) and open a confirmation that shows the balance before and after. Only "Confirm" sends.
+- **The key is made when the confirmation opens**, in the browser (`crypto.randomUUID()`), one per decision. A double click, a lost answer and "Try again" all send that same key, and the server charges a key once. The key is never shown.
+- **"No answer" means "the result is not known".** The browser waits 10 seconds. A request that fails and a request that takes longer both become the amber "No answer" message, because in both cases the server may or may not have done the work. "Try again" sends the same request with the same key: if the first one was charged, the server answers from the line it already wrote. This was tried in a browser by letting a spend reach the server and then failing every request: the page said "No answer", "Try again" said "Done", and the history had one line.
+- **One request at a time.** While a request is on its way, or ended in "No answer", the two forms wait and the only way on is "Try again". Without that, the admin could press "Spend" again for the same thing, get a second key, and be charged twice if the first request had gone through. A review found exactly this, and it is closed.
+- **A refusal is an answer, not an error.** The action returns the outcome with a matching HTTP status (200 done, 409 refused, 400 a bad amount, key or note, 422 a key used for another request, 404 no such user, 503 busy), and the page shows it as a message.
+- **After every answer from the server the page reads its data again.** The framework skips that after a 4xx answer, so the route asks for it (`shouldRevalidate`): a refusal is exactly when the page is out of date, because someone else spent first. The message uses the server's numbers, not the page's. After "No answer" the page does not read again: the network may be down, and a failed read would replace the page, and the key it holds, with the error page.
+- **Limits.** The page remembers the key only while it is open: a reload while waiting loses it, and the history then shows whether the spend went through. A request that got "No answer" is not cancelled; it may still finish on the server.
+
+### The look: Tailwind v4, with the design's values as names
+
+Tailwind is what the framework's own starter and templates ship, so the set-up is the one a React Router developer expects. The design's colours, typefaces and sizes are named once in `@theme` in `app/app.css`, and Tailwind's own palette is switched off, so a class can only use a colour the design has. Long lists of classes live in small components (`app/components/`), not in the screens.
+
+One thing differs from the design pages: a history line shows the date with the time ("28 Dec, 10:15", in the browser's time zone), because a history runs over more than one day. To give that room, the history column on a user's page is the wider of the two.
+
 ## The tests
 
-The tests cover the token rules, not the screens. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
+The tests cover the token rules and the two small helpers behind the page (how a number is written, and what the page does with an answer). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
 
 One test uses two connections to the same database file. It shows the mechanism rule one rests on: while one write is open, the other waits its limit and writes nothing; once they take turns, the second reads the balance the first one left and is refused. What one thread cannot show is two spends at the very same instant; that part is SQLite's own guarantee of a single writer.
 
@@ -75,6 +93,17 @@ One test uses two connections to the same database file. It shows the mechanism 
 The limits are described; no figure is given, because nothing was measured.
 
 - **One write at a time, for all users.** A grant for one user waits for a spend of another. A write waits at most 5 seconds for its turn, then the server answers "busy" and nothing was written; the key makes trying again safe.
+- **While a write waits, the whole server waits.** The database driver is synchronous: it does one thing at a time and holds the server's one thread while it does. That is fine while this server is the only writer, because then no write ever waits. With a second writer on the same file it shows: tried with the write lock held by another process, a spend answered "busy" after 5 seconds, and page reads sent in the same moment took as long.
 - **One machine.** The data is one file on one disk, and the app is one copy of the server.
-- **Reads stay cheap.** The tables are shown in pages of 10, cut by the database, so a page reads a fixed number of rows however long the history grows. Readers do not wait for the writer (write-ahead logging).
+- **Reads stay cheap.** The tables are shown in pages of 10, cut by the database, so a page reads a fixed number of rows however long the history grows. Write-ahead logging lets another connection read while a write is open; inside this one server process it changes nothing, for the reason above.
 - **The next step** is PostgreSQL with a lock on one user's row, so that two users never wait for each other and the server can run as several copies. The token rules would keep their shape: the same four steps inside one transaction.
+
+## With more time
+
+- **Keep the refusals too**, in a second table, so that a key always gets the same answer, a refusal included.
+- **A check that the books agree**: for every user, the kept balance against the sum of the history, shown on a screen. The two can only differ through a fault or a hand edit of the file, and today nothing would notice.
+- **The screens under test.** The browser runs described above, kept as automated tests.
+- **The key surviving a reload**, kept in the browser's session storage until its request has an answer.
+- **A page of its own for a missing user**, and the small accessibility gaps a review listed: the focus after a bad amount and after choosing a user in the filter, a title per screen.
+- **PostgreSQL**, as described under heavier use.
+- **A login.** The app is an admin console with no sign-in, as the task allows; anything real needs one, and a record of who granted what.

@@ -39,6 +39,10 @@ app/tokens/      the token rules: a plain module with no framework in it
   read.ts        balances, histories, one page of a table
   seed.ts        the five users and their sample lines
 app/routes/      one file per screen: loader, action, component
+app/components/  parts shared by the screens; each carries its own Tailwind classes
+app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words)
+app/db.server.ts the app's one database connection
+app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
 design/          the approved look, as plain HTML pages with every value inline
 ```
