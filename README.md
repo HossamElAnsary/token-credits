@@ -82,5 +82,5 @@ app/database/    4. the data: the tables, opening the file, the steps of one wri
                     reads for the screens, the sample data; every SQL statement is here
 app/app.css      the design's colours, typefaces and sizes, as Tailwind theme values
 design/          the approved look, as plain HTML pages
-docs/            what the app must do, and where each point is met
+docs/            what the app must do and where each point is met; what was checked by hand
 ```

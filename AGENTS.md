@@ -70,7 +70,8 @@ app/server/      between a screen and the rules; ".server" keeps a file out of t
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
 design/          the approved look, as plain HTML pages with every value inline
-docs/            requirements.md: what the app must do, and where each point is met
+docs/            requirements.md: what the app must do, and where each point is met;
+                 checked-by-hand.md: what was tried in a browser and on the demo, and what it found
 Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one machine, one disk).
                  The demo's host is also listed in react-router.config.ts (allowedActionOrigins):
                  without it the framework refuses every grant and spend sent from a browser there

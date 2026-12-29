@@ -23,7 +23,7 @@ The database holds both rules a second time, as nets under the code: a balance b
 | 4   | Spend a whole number of a user's tokens. The balance falls and the history gets a line.    | `spend` in `app/tokens/rules.ts`                              | `rules.test.ts`: "grant and spend"                                      |
 | 5   | See a user's balance.                                                                      | `getUser` in `app/database/reads.ts`; `app/routes/user.tsx`   | `reads.test.ts`: "one user: the balance and the place among the users"  |
 | 6   | See a user's history, and every user's history in one list with a filter by user.          | `listTransactions` in `app/database/reads.ts`; the two routes | `reads.test.ts`: "all transactions…", "the filter by user…"             |
-| 7   | Confirm every change before it is sent, with the balance now and after.                    | `app/components/ConfirmDialog.tsx`                            | Checked in a browser (see the notes)                                    |
+| 7   | Confirm every change before it is sent, with the balance now and after.                    | `app/components/ConfirmDialog.tsx`                            | Checked in a browser (`checked-by-hand.md`)                             |
 | 8   | Be told plainly what happened: done, refused, not valid, busy, or no answer.               | `app/ui/answer.ts`                                            | `answer.test.ts`: "the message for each answer uses the design's words" |
 
 ## What must always hold
