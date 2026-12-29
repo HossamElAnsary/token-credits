@@ -1,0 +1,17 @@
+# Built inside the image, never copied in.
+node_modules
+build
+.react-router
+
+# Local data and tools.
+data
+.env*
+.git
+.claude
+.playwright-mcp
+.DS_Store
+
+# Not needed to build or run.
+design
+mockup
+*.md

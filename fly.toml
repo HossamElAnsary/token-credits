@@ -1,0 +1,40 @@
+# The hosted demo on Fly.io: one small machine, and one disk for the SQLite file.
+
+app = "token-credits-demo"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3000"
+  # The SQLite file lives on the disk mounted below, so it survives a restart
+  # and a new deploy.
+  DATABASE_PATH = "/data/tokens.db"
+  # Grants and spends allowed per address per minute (app/rate-limit.server.ts).
+  RATE_LIMIT_PER_MINUTE = "30"
+
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # The machine is frozen when nobody visits and wakes on the next visit.
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # "/" answers with a redirect, and a check wants a plain 200. "/users" also
+  # reads the database, so it says more.
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/users"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
