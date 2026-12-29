@@ -2,7 +2,8 @@
 // There is no sign-up and no screen that adds a user.
 
 import type { Db } from "./open";
-import { type Outcome, grant, spend } from "~/tokens/rules";
+import { grant, spend } from "~/tokens/rules";
+import type { Outcome } from "~/tokens/types";
 
 const NAMES = ["Sara", "Omar", "Lina", "Youssef", "Nour"];
 

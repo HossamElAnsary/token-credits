@@ -1,7 +1,7 @@
 // The words for the result of the reconciliation check.
 
 import type { Tone } from "~/components/Message";
-import type { Check, Mismatch } from "~/tokens/reconcile";
+import type { Check, Mismatch } from "~/tokens/types";
 
 import { tokens } from "./format";
 

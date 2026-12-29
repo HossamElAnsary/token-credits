@@ -5,38 +5,9 @@
 
 import { MAX_NOTE, isAmount, isKey } from "./checks";
 import type { Db } from "~/database/open";
+import type { Busy, Kind, Used } from "~/database/types";
 
-export type Kind = "grant" | "spend";
-
-/** One intent to grant or to spend, as the caller sends it. */
-export type TokenRequest = {
-  userId: number;
-  amount: number;
-  /** The idempotency key the caller made for this intent; every attempt carries the same one. */
-  key: string | null;
-  note: string | null;
-};
-
-export type Outcome =
-  /** Written, or written by an earlier attempt with the same key (`replayed`). */
-  | {
-      status: "done";
-      kind: Kind;
-      amount: number;
-      balanceAfter: number;
-      replayed: boolean;
-    }
-  /** A spend larger than the free tokens: the balance minus what is held. Nothing was written and nothing is kept. */
-  | { status: "refused"; balance: number; held: number; amount: number }
-  /** The request itself is not well made. Nothing was written. */
-  | {
-      status: "invalid";
-      reason: "amount" | "key" | "key_reused" | "note" | "user";
-    }
-  /** Another write held the database for longer than this one may wait. Nothing was written. */
-  | Busy;
-
-export type Busy = { status: "busy" };
+import type { Outcome, TokenRequest } from "./types";
 
 export function grant(
   db: Db,
@@ -127,13 +98,6 @@ export function inOneWrite<T>(db: Db, steps: () => T): T | Busy {
     throw error;
   }
 }
-
-/** What a key was used for before. */
-export type Used =
-  | { for: Kind; amount: number; balanceAfter: number }
-  | { for: "hold"; holdId: number; amount: number }
-  | { for: "settle"; holdId: number; amount: number; balanceAfter: number }
-  | { for: "release"; holdId: number; amount: number };
 
 /**
  * Looks a user's key up in every place a key is kept: the history lines, the

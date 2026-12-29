@@ -4,8 +4,7 @@
 
 import type { Tone } from "~/components/Message";
 import { MAX_AMOUNT, MAX_NOTE, MIN_AMOUNT } from "~/tokens/checks";
-import type { HoldOutcome } from "~/tokens/holds";
-import type { Outcome } from "~/tokens/rules";
+import type { HoldOutcome, Outcome } from "~/tokens/types";
 
 import { tokens } from "./format";
 

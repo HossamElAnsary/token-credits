@@ -2,7 +2,7 @@ import { type Ref, useState } from "react";
 
 import { tokens } from "~/ui/format";
 import { parseAmount } from "~/tokens/checks";
-import type { OpenHold } from "~/database/reads";
+import type { OpenHold } from "~/database/types";
 
 import { MainButton, QuietButton } from "./Button";
 import { DIALOG, DIALOG_TITLE, Row } from "./ConfirmDialog";

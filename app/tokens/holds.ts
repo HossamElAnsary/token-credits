@@ -12,67 +12,10 @@
 
 import { MAX_NOTE, isAmount, isKey } from "./checks";
 import type { Db } from "~/database/open";
-import {
-  type Busy,
-  type TokenRequest,
-  findKey,
-  heldOf,
-  inOneWrite,
-  writeLine,
-} from "./rules";
+import type { HeldRow } from "~/database/types";
 
-export type HoldOutcome =
-  /** Done, or done by an earlier attempt with the same key (`replayed`). */
-  | {
-      status: "done";
-      kind: "hold";
-      holdId: number;
-      amount: number;
-      replayed: boolean;
-    }
-  | {
-      status: "done";
-      kind: "settle";
-      holdId: number;
-      /** What was charged. */
-      amount: number;
-      /** The rest of the hold, free again. */
-      givenBack: number;
-      balanceAfter: number;
-      replayed: boolean;
-    }
-  | {
-      status: "done";
-      kind: "release";
-      holdId: number;
-      amount: number;
-      replayed: boolean;
-    }
-  /** A hold larger than the free tokens. Nothing was written and nothing is kept. */
-  | {
-      status: "refused";
-      kind: "hold";
-      balance: number;
-      held: number;
-      amount: number;
-    }
-  /** The hold was settled or released before, by another request. Nothing was written. */
-  | { status: "closed"; state: "settled" | "released" }
-  /** The request itself is not well made. Nothing was written. */
-  | {
-      status: "invalid";
-      reason:
-        | "amount"
-        | "key"
-        | "key_reused"
-        | "note"
-        | "user"
-        /** No such hold for this user. */
-        | "hold"
-        /** A settle for more than the hold. */
-        | "over";
-    }
-  | Busy;
+import { findKey, heldOf, inOneWrite, writeLine } from "./rules";
+import type { HoldOutcome, TokenRequest } from "./types";
 
 /** Sets tokens aside. Refused when it asks for more than is free. */
 export function hold(
@@ -222,12 +165,6 @@ export function release(
     return { ...done, replayed: false };
   });
 }
-
-type HeldRow = {
-  amount: number;
-  state: "open" | "settled" | "released";
-  note: string | null;
-};
 
 /**
  * The first two steps of a settle and of a release: what was this key used for

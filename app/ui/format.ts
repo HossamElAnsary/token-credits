@@ -1,6 +1,6 @@
 // How a number of tokens is written on a screen.
 
-import type { Kind } from "~/tokens/rules";
+import type { Kind } from "~/database/types";
 
 /** 1000000 becomes "1,000,000". The locale is fixed so the server and the browser write the same text. */
 export function tokens(amount: number): string {

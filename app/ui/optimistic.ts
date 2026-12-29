@@ -3,7 +3,7 @@
 // it reads at that moment, and its number replaces this one.
 
 import { parseAmount } from "~/tokens/checks";
-import type { Kind } from "~/tokens/rules";
+import type { Kind } from "~/database/types";
 
 import type { Answer } from "./answer";
 

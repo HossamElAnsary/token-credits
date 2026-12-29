@@ -2,30 +2,9 @@
 // It reads and reports. It repairs nothing.
 
 import type { Db } from "~/database/open";
-import type { Kind } from "./rules";
+import type { Kind } from "~/database/types";
 
-export type Mismatch = {
-  userId: number;
-  userName: string;
-  /** The number in the users table. */
-  kept: number;
-  /** The user's grants minus the user's spends. */
-  fromHistory: number;
-  /**
-   * The first line whose "balance after" does not follow from the line before
-   * it. `position` counts the user's lines from the oldest, starting at 1.
-   * Null when every line follows and only the kept balance is off.
-   */
-  firstBadLine: { position: number; found: number; expected: number } | null;
-};
-
-export type Check = {
-  /** How many users were checked: all of them. */
-  users: number;
-  /** How many lines were read: all of them, never one page. */
-  lines: number;
-  mismatches: Mismatch[];
-};
+import type { Check, Mismatch } from "./types";
 
 type Running = {
   user: { id: number; name: string; balance: number };

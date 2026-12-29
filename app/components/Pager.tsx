@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 
 import { tokens } from "~/ui/format";
-import type { Page } from "~/database/reads";
+import type { Page } from "~/database/types";
 
 import { Arrow } from "./Arrow";
 import { NUMBER } from "./Table";

@@ -2,59 +2,10 @@
 // Nothing in this file changes the database.
 
 import type { Db } from "./open";
-import type { Kind } from "~/tokens/rules";
+import type { Kind, Line, OpenHold, Page, UserDetails, UserRow } from "./types";
 
 /** Every table shows 10 lines a page: a page reads a fixed number of rows however long the history is. */
 export const PAGE_SIZE = 10;
-
-export type Page<T> = {
-  rows: T[];
-  /** How many rows there are on all pages together. */
-  total: number;
-  page: number;
-  pageCount: number;
-  /** The first and the last row of this page, counted from 1; both 0 when there are no rows. */
-  from: number;
-  to: number;
-};
-
-/** One history line as a screen shows it. The idempotency key is left out on purpose. */
-export type Line = {
-  id: number;
-  userId: number;
-  userName: string;
-  kind: Kind;
-  amount: number;
-  balanceAfter: number;
-  note: string | null;
-  createdAt: string;
-};
-
-export type UserRow = {
-  id: number;
-  name: string;
-  balance: number;
-  last: { kind: Kind; amount: number; createdAt: string } | null;
-};
-
-/** One open hold as a screen shows it. Its key is left out on purpose. */
-export type OpenHold = {
-  id: number;
-  amount: number;
-  note: string | null;
-  createdAt: string;
-};
-
-export type UserDetails = {
-  id: number;
-  name: string;
-  balance: number;
-  /** The tokens set aside by open holds. Free to spend or hold: the balance minus this. */
-  held: number;
-  /** "User 4 of 5": the place among the users, and how many there are. */
-  position: number;
-  count: number;
-};
 
 /** A page number from the address. Anything that is not a whole number of 1 or more means page 1. */
 export function parsePage(text: string | null): number {

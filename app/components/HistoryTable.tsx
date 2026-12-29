@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 
 import { signed, tokens } from "~/ui/format";
-import type { Line } from "~/database/reads";
+import type { Line } from "~/database/types";
 
 import { NUMBER, RowHeader, Rows, Table, Td, Th } from "./Table";
 import { When } from "./When";

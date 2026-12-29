@@ -4,9 +4,10 @@
 
 import { cleanNote, parseAmount } from "~/tokens/checks";
 import type { Db } from "~/database/open";
-import { type HoldOutcome, hold, release, settle } from "~/tokens/holds";
+import { hold, release, settle } from "~/tokens/holds";
 import { parseId } from "~/database/reads";
-import { type Outcome, grant, spend } from "~/tokens/rules";
+import { grant, spend } from "~/tokens/rules";
+import type { HoldOutcome, Outcome } from "~/tokens/types";
 
 /**
  * Runs the one request a form carries: a grant, a spend, a hold, or the settle
