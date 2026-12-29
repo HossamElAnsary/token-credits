@@ -102,3 +102,79 @@ test("the database refuses replacing a history line", () => {
     { amount: 100 },
   ]);
 });
+
+// Holds change rule one: a user can never spend or hold more than is free.
+// The database keeps its half of that too: the open holds of a user never
+// add up to more than the balance, from whichever side it is tried.
+
+test("the database refuses an open hold larger than what the balance still covers", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+  const place = db.prepare(
+    `INSERT INTO holds (user_id, amount, state, idempotency_key, created_at)
+     VALUES (1, ?, 'open', ?, '2026-12-29T00:00:00.000Z')`,
+  );
+
+  place.run(60, "hold-0001");
+
+  expect(() => place.run(41, "hold-0002")).toThrow(/more than the balance/);
+  expect(() => place.run(40, "hold-0003")).not.toThrow();
+});
+
+test("the database refuses a balance below the open holds", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+  db.prepare(
+    `INSERT INTO holds (user_id, amount, state, idempotency_key, created_at)
+     VALUES (1, 60, 'open', 'hold-0001', '2026-12-29T00:00:00.000Z')`,
+  ).run();
+  const lower = db.prepare("UPDATE users SET balance = ? WHERE id = 1");
+
+  expect(() => lower.run(59)).toThrow(/below the held tokens/);
+  expect(() => lower.run(60)).not.toThrow();
+});
+
+test("the database refuses reopening a closed hold, and changing a hold's amount", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+  db.prepare(
+    `INSERT INTO holds (user_id, amount, state, idempotency_key, created_at)
+     VALUES (1, 60, 'open', 'hold-0001', '2026-12-29T00:00:00.000Z')`,
+  ).run();
+
+  expect(() => db.prepare("UPDATE holds SET amount = 100").run()).toThrow(
+    /closed once/,
+  );
+
+  db.prepare(
+    "UPDATE holds SET state = 'released', closing_key = 'hold-0002'",
+  ).run();
+
+  expect(() =>
+    db.prepare("UPDATE holds SET state = 'open', closing_key = NULL").run(),
+  ).toThrow(/closed once/);
+});
+
+test("the database refuses deleting a hold, and replacing one", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+  db.prepare(
+    `INSERT INTO holds (user_id, amount, state, idempotency_key, closing_key, created_at)
+     VALUES (1, 60, 'released', 'hold-0001', 'hold-0002', '2026-12-29T00:00:00.000Z')`,
+  ).run();
+
+  expect(() => db.prepare("DELETE FROM holds").run()).toThrow(/never deleted/);
+  // "INSERT OR REPLACE" would bring a closed hold back as an open one.
+  const reopen = db.prepare(
+    `INSERT OR REPLACE INTO holds (id, user_id, amount, state, idempotency_key, created_at)
+     VALUES (1, 1, 100, 'open', 'hold-0003', '2026-12-29T00:00:00.000Z')`,
+  );
+  expect(() => reopen.run()).toThrow(/never deleted/);
+  expect(db.prepare("SELECT amount, state FROM holds").all()).toEqual([
+    { amount: 60, state: "released" },
+  ]);
+});
