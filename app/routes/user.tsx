@@ -7,12 +7,12 @@ import {
 } from "react-router";
 
 import { Arrow } from "~/components/Arrow";
+import { BalanceBox } from "~/components/BalanceBox";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { HistoryTable } from "~/components/HistoryTable";
 import { Message } from "~/components/Message";
 import { Pager } from "~/components/Pager";
 import { Panel } from "~/components/Panel";
-import { NUMBER } from "~/components/Table";
 import { type Ask, TokenForm } from "~/components/TokenForm";
 import { db } from "~/db.server";
 import {
@@ -221,29 +221,7 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
           note fit without scrolling; one under the other in a narrow window. */}
       <div className="grid items-start gap-6 min-[860px]:grid-cols-[2fr_3fr]">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex items-center justify-between gap-4 rounded-[24px] border border-line bg-paper px-6 py-6">
-            <div className="relative flex flex-col gap-1">
-              <span className="text-xs font-semibold tracking-[0.8px] text-stone uppercase">
-                Balance
-              </span>
-              <span
-                className={`${NUMBER} text-[52px] leading-[1.1] ${expected === null ? "" : "text-stone"}`}
-              >
-                {tokens(expected ?? user.balance)}
-              </span>
-              {/* Placed in the box's own bottom space, so nothing below
-                  moves when it comes and goes. The box is 4px roomier than
-                  in the design to give it that space. */}
-              {expected !== null && (
-                <span className="absolute top-full left-0 text-hint leading-none text-stone">
-                  Sending…
-                </span>
-              )}
-            </div>
-            <span className="rounded-full bg-amber px-3.5 py-1.5 text-hint font-semibold text-ink">
-              tokens
-            </span>
-          </div>
+          <BalanceBox balance={user.balance} expected={expected} />
           <TokenForm
             kind="spend"
             onAsk={ask}
