@@ -8,12 +8,8 @@ import { PageHeading, Panel } from "~/components/Panel";
 import { Pager } from "~/components/Pager";
 import { db } from "~/server/db.server";
 import { messageForCheck } from "~/ui/check";
-import {
-  listTransactions,
-  listUserNames,
-  parseId,
-  parsePage,
-} from "~/database/reads";
+import { listTransactions, listUserNames } from "~/database/reads";
+import { parseId, parsePage } from "~/tokens/checks";
 
 import type { Route } from "./+types/transactions";
 import type { loader as checkLoader } from "./check";

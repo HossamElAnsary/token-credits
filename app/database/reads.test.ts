@@ -8,8 +8,6 @@ import {
   listTransactions,
   listUserNames,
   listUsers,
-  parseId,
-  parsePage,
   walkLines,
 } from "./reads";
 import { grant } from "~/tokens/rules";
@@ -216,30 +214,6 @@ test("a line never carries the key", () => {
   const [line] = listTransactions(db, { page: 1 }).rows;
 
   expect(Object.keys(line).filter((name) => /key/i.test(name))).toEqual([]);
-});
-
-test.each([
-  [null, 1],
-  ["", 1],
-  ["0", 1],
-  ["-2", 1],
-  ["abc", 1],
-  ["2.5", 1],
-  ["3", 3],
-])("parsePage(%j) is %i", (text, page) => {
-  expect(parsePage(text)).toBe(page);
-});
-
-test.each([
-  ["3", 3],
-  ["abc", null],
-  ["0", null],
-  ["1.5", null],
-  ["", null],
-  [undefined, null],
-  [null, null],
-])("parseId(%j) is %j", (text, id) => {
-  expect(parseId(text)).toBe(id);
 });
 
 test("listBalances gives every user's kept balance, by id", () => {

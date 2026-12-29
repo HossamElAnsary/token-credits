@@ -41,3 +41,15 @@ export function cleanNote(value: unknown): string | null {
   const trimmed = value.trim();
   return trimmed === "" ? null : trimmed;
 }
+
+/** A page number from the address. Anything that is not a whole number of 1 or more means page 1. */
+export function parsePage(text: string | null): number {
+  return parseId(text) ?? 1;
+}
+
+/** An id from the address: a whole number of 1 or more, or null. */
+export function parseId(text: string | null | undefined): number | null {
+  if (!text || !/^[0-9]+$/.test(text)) return null;
+  const id = Number(text);
+  return Number.isSafeInteger(id) && id >= 1 ? id : null;
+}

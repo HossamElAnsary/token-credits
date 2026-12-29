@@ -30,13 +30,8 @@ import { type Intent, fieldsOf } from "~/ui/intent";
 import { expectedBalance } from "~/ui/optimistic";
 import { secondsToWait } from "~/server/rate-limit.server";
 import { runRequest } from "~/server/requests.server";
-import {
-  getUser,
-  listOpenHolds,
-  listTransactions,
-  parseId,
-  parsePage,
-} from "~/database/reads";
+import { getUser, listOpenHolds, listTransactions } from "~/database/reads";
+import { parseId, parsePage } from "~/tokens/checks";
 
 import type { Route } from "./+types/user";
 

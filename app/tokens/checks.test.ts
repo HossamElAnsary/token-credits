@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { cleanNote, isKey, parseAmount } from "./checks";
+import { cleanNote, isKey, parseAmount, parseId, parsePage } from "./checks";
 
 test.each([
   ["30", 30],
@@ -57,4 +57,28 @@ test("a note is trimmed, and an empty one is no note", () => {
   expect(cleanNote(null)).toBeNull();
   expect(cleanNote(undefined)).toBeNull();
   expect(cleanNote(42)).toBeNull();
+});
+
+test.each([
+  [null, 1],
+  ["", 1],
+  ["0", 1],
+  ["-2", 1],
+  ["abc", 1],
+  ["2.5", 1],
+  ["3", 3],
+])("parsePage(%j) is %i", (text, page) => {
+  expect(parsePage(text)).toBe(page);
+});
+
+test.each([
+  ["3", 3],
+  ["abc", null],
+  ["0", null],
+  ["1.5", null],
+  ["", null],
+  [undefined, null],
+  [null, null],
+])("parseId(%j) is %j", (text, id) => {
+  expect(parseId(text)).toBe(id);
 });

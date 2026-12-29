@@ -2,10 +2,9 @@
 // here: what is missing or not a number is handed on as it is, and the rules
 // refuse it.
 
-import { cleanNote, parseAmount } from "~/tokens/checks";
+import { cleanNote, parseAmount, parseId } from "~/tokens/checks";
 import type { Db } from "~/database/open";
 import { hold, release, settle } from "~/tokens/holds";
-import { parseId } from "~/database/reads";
 import { grant, spend } from "~/tokens/rules";
 import type { HoldOutcome, Outcome } from "~/tokens/types";
 

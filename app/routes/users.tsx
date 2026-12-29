@@ -6,7 +6,8 @@ import { NUMBER, RowHeader, Rows, Table, Td, Th } from "~/components/Table";
 import { When } from "~/components/When";
 import { db } from "~/server/db.server";
 import { signed, tokens } from "~/ui/format";
-import { listUsers, parsePage } from "~/database/reads";
+import { listUsers } from "~/database/reads";
+import { parsePage } from "~/tokens/checks";
 
 import type { Route } from "./+types/users";
 

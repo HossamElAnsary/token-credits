@@ -32,7 +32,8 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 
 ```
 app/tokens/      the token rules: a plain module with no framework in it
-  checks.ts      what a valid amount, key and note are (pure; the browser may import it)
+  checks.ts      what a valid amount, key, note, id and page number are (pure; the
+                 browser may import it)
   rules.ts       grant() and spend(), as decisions; the steps they take are in
                  database/writes.ts
   holds.ts       hold(), settle() and release(): tokens set aside now, charged later
