@@ -6,4 +6,5 @@ export default [
   route("users/:userId", "routes/user.tsx"),
   route("transactions", "routes/transactions.tsx"),
   route("check", "routes/check.ts"),
+  route("changes", "routes/changes.ts"),
 ] satisfies RouteConfig;

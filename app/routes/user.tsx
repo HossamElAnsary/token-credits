@@ -14,6 +14,7 @@ import { Message } from "~/components/Message";
 import { Pager } from "~/components/Pager";
 import { Panel } from "~/components/Panel";
 import { type Ask, TokenForm } from "~/components/TokenForm";
+import { announce } from "~/changes.server";
 import { db } from "~/db.server";
 import {
   ANSWER_WAIT_MS,
@@ -78,6 +79,10 @@ export async function action({ params, request }: Route.ActionArgs) {
           key: typeof key === "string" ? key : null,
           note: cleanNote(form.get("note")),
         });
+
+  // Something was written: every open page, in any browser, is told to read
+  // again. A second attempt with the same key wrote nothing new.
+  if (outcome.status === "done" && !outcome.replayed) announce();
 
   // Returned, not thrown: a refusal is an answer the page shows, not an error.
   return data(outcome, { status: statusOf(outcome) });
