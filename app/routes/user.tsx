@@ -23,6 +23,7 @@ import {
   statusOf,
 } from "~/lib/answer";
 import { tokens } from "~/lib/format";
+import { expectedBalance } from "~/lib/optimistic";
 import { cleanNote, parseAmount } from "~/tokens/checks";
 import { getUser, listTransactions, parseId, parsePage } from "~/tokens/read";
 import { type Outcome, grant, spend } from "~/tokens/rules";
@@ -121,6 +122,14 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
   // same key. Otherwise the admin could ask for the same spend a second time,
   // get a second key, and be charged twice if the first one had gone through.
   const waiting = sending || isNoAnswer(answer);
+  // Optimistic UI: while the request is on its way the page already shows the
+  // balance it expects, in grey. The server's answer replaces it: its own
+  // number after "done", the old number after anything else.
+  const expected = expectedBalance(user.balance, {
+    state: fetcher.state,
+    sent: fetcher.formData,
+    answer,
+  });
 
   function ask(next: Ask) {
     if (waiting) return;
@@ -148,11 +157,19 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
     if (intent) dialog.current?.showModal();
   }, [intent]);
 
-  // An answer came (or the wait ended): close the confirmation, and empty the
-  // form whose work is done. After a refusal the fields stay, to be corrected.
+  // Confirm: the confirmation closes at once, so the balance behind it can be
+  // seen changing, and the request goes out. Once: a second click finds the
+  // request already on its way.
+  function confirm() {
+    if (!intent || sending) return;
+    dialog.current?.close();
+    send(intent);
+  }
+
+  // An answer came (or the wait ended): empty the form whose work is done.
+  // After a refusal the fields stay, to be corrected.
   useEffect(() => {
     if (!answer) return;
-    dialog.current?.close();
     if (answer.status === "done") {
       (answer.kind === "spend" ? spendForm : grantForm).current?.reset();
     }
@@ -204,14 +221,24 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
           note fit without scrolling; one under the other in a narrow window. */}
       <div className="grid items-start gap-6 min-[860px]:grid-cols-[2fr_3fr]">
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex items-center justify-between gap-4 rounded-[24px] border border-line bg-paper px-6 py-5">
-            <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-4 rounded-[24px] border border-line bg-paper px-6 py-6">
+            <div className="relative flex flex-col gap-1">
               <span className="text-xs font-semibold tracking-[0.8px] text-stone uppercase">
                 Balance
               </span>
-              <span className={`${NUMBER} text-[52px] leading-[1.1]`}>
-                {tokens(user.balance)}
+              <span
+                className={`${NUMBER} text-[52px] leading-[1.1] ${expected === null ? "" : "text-stone"}`}
+              >
+                {tokens(expected ?? user.balance)}
               </span>
+              {/* Placed in the box's own bottom space, so nothing below
+                  moves when it comes and goes. The box is 4px roomier than
+                  in the design to give it that space. */}
+              {expected !== null && (
+                <span className="absolute top-full left-0 text-hint leading-none text-stone">
+                  Sending…
+                </span>
+              )}
             </div>
             <span className="rounded-full bg-amber px-3.5 py-1.5 text-hint font-semibold text-ink">
               tokens
@@ -252,8 +279,7 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
         ref={dialog}
         ask={intent}
         user={user}
-        sending={sending}
-        onConfirm={() => intent && send(intent)}
+        onConfirm={confirm}
       />
     </>
   );

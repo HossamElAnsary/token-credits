@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 
 import { signed, tokens } from "~/lib/format";
+import { balanceAfter } from "~/lib/optimistic";
 
 import { MainButton, QuietButton } from "./Button";
 import { NUMBER } from "./Table";
@@ -27,8 +28,7 @@ type Props = {
   /** What is about to be sent; null before anything was asked. */
   ask: Ask | null;
   user: { name: string; balance: number };
-  /** True while the request is on its way: both buttons wait, and Esc does nothing. */
-  sending: boolean;
+  /** The page closes the dialog and sends the request. */
   onConfirm: () => void;
 };
 
@@ -38,22 +38,17 @@ type Props = {
  * showModal(): the browser keeps the keyboard inside it, closes it on Esc,
  * and puts the focus on its first button, which is Cancel.
  */
-export function ConfirmDialog({ ref, ask, user, sending, onConfirm }: Props) {
+export function ConfirmDialog({ ref, ask, user, onConfirm }: Props) {
   const words = ask ? WORDS[ask.kind] : WORDS.spend;
-  const after = ask
-    ? user.balance + (ask.kind === "grant" ? ask.amount : -ask.amount)
-    : user.balance;
   // The server decides, with the balance it reads at that moment. This is
   // only what the page can already see.
-  const notEnough = after < 0;
+  const after = ask ? balanceAfter(user.balance, ask.kind, ask.amount) : null;
+  const notEnough = ask !== null && after === null;
 
   return (
     <dialog
       ref={ref}
       aria-label={words.label}
-      onCancel={(event) => {
-        if (sending) event.preventDefault();
-      }}
       className="mx-auto mt-[180px] w-[calc(100%-48px)] max-w-[440px] rounded-dialog border border-line bg-surface p-7 text-ink backdrop:bg-ink/45"
     >
       {ask && (
@@ -73,7 +68,7 @@ export function ConfirmDialog({ ref, ask, user, sending, onConfirm }: Props) {
             </Row>
             <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2.5">
               <span className="font-semibold">Balance after</span>
-              {notEnough ? (
+              {after === null ? (
                 <span className="text-refused">not enough tokens</span>
               ) : (
                 <span className={`${NUMBER} text-xl`}>{tokens(after)}</span>
@@ -92,15 +87,9 @@ export function ConfirmDialog({ ref, ask, user, sending, onConfirm }: Props) {
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
-            <QuietButton type="submit" disabled={sending}>
-              Cancel
-            </QuietButton>
-            <MainButton type="button" disabled={sending} onClick={onConfirm}>
-              {sending
-                ? "Sending…"
-                : ask.kind === "spend"
-                  ? "Confirm spend"
-                  : "Confirm grant"}
+            <QuietButton type="submit">Cancel</QuietButton>
+            <MainButton type="button" onClick={onConfirm}>
+              {ask.kind === "spend" ? "Confirm spend" : "Confirm grant"}
             </MainButton>
           </div>
         </form>
