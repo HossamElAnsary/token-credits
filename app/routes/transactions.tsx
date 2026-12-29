@@ -7,7 +7,7 @@ import { Message } from "~/components/Message";
 import { PageHeading, Panel } from "~/components/Panel";
 import { Pager } from "~/components/Pager";
 import { db } from "~/server/db.server";
-import { messageForCheck } from "~/lib/check";
+import { messageForCheck } from "~/ui/check";
 import {
   listTransactions,
   listUserNames,

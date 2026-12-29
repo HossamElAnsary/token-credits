@@ -69,7 +69,7 @@ app/tokens/      the token rules, holds and the check: plain TypeScript and SQL,
 app/routes/      one file per screen: users, one user, transactions; changes.ts is the
                  line every open page listens on for "something changed"
 app/components/  the parts the screens share: table, pager, message, confirmation, the open holds
-app/lib/         small helpers: number format, what the page does with an answer,
+app/ui/          the page's logic without markup: number format, what the page does with an answer,
                  the balance it expects while waiting, the page's end of the live line
 app/app.css      the design's colours, typefaces and sizes, as Tailwind theme values
 design/          the approved look, as plain HTML pages

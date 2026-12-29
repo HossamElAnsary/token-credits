@@ -45,7 +45,7 @@ app/routes/      one file per screen: loader, action, component; check.ts has no
                  it answers "Run the check"; changes.ts has none either, it is the line
                  (server-sent events) on which every open page hears "changed"
 app/components/  parts shared by the screens; each carries its own Tailwind classes
-app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words),
+app/ui/          format.ts (numbers on a screen), answer.ts (status, waiting, words),
                  check.ts (the words of the check's result), optimistic.ts (the balance
                  the page expects while a request is on its way; a guess, never a rule),
                  intent.ts (what the admin decided, as the form fields that carry it),

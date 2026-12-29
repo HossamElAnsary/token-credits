@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 
-import { tokens } from "~/lib/format";
+import { tokens } from "~/ui/format";
 import type { Page } from "~/tokens/read";
 
 import { Arrow } from "./Arrow";

@@ -11,7 +11,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
-import { useLiveUpdates } from "./lib/live-updates";
+import { useLiveUpdates } from "./ui/live-updates";
 
 export const meta: Route.MetaFunction = () => [{ title: "Token credits" }];
 

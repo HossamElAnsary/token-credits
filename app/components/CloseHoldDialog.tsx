@@ -1,6 +1,6 @@
 import { type Ref, useState } from "react";
 
-import { tokens } from "~/lib/format";
+import { tokens } from "~/ui/format";
 import { parseAmount } from "~/tokens/checks";
 import type { OpenHold } from "~/tokens/read";
 

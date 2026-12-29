@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { signed, tokens } from "~/lib/format";
+import { signed, tokens } from "~/ui/format";
 import type { Line } from "~/tokens/read";
 
 import { NUMBER, RowHeader, Rows, Table, Td, Th } from "./Table";

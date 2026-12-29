@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import { type Answer, isNoAnswer, messageFor } from "~/lib/answer";
+import { type Answer, isNoAnswer, messageFor } from "~/ui/answer";
 
 import { Message } from "./Message";
 

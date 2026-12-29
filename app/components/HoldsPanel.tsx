@@ -1,4 +1,4 @@
-import { tokens } from "~/lib/format";
+import { tokens } from "~/ui/format";
 import type { OpenHold, Page } from "~/tokens/read";
 
 import { RowButton } from "./Button";

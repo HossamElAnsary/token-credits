@@ -24,10 +24,10 @@ import {
   isNoAnswer,
   orNoAnswer,
   statusOf,
-} from "~/lib/answer";
-import { tokens } from "~/lib/format";
-import { type Intent, fieldsOf } from "~/lib/intent";
-import { expectedBalance } from "~/lib/optimistic";
+} from "~/ui/answer";
+import { tokens } from "~/ui/format";
+import { type Intent, fieldsOf } from "~/ui/intent";
+import { expectedBalance } from "~/ui/optimistic";
 import { secondsToWait } from "~/server/rate-limit.server";
 import { runRequest } from "~/server/requests.server";
 import {

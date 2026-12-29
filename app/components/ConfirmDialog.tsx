@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 
-import { signed, tokens } from "~/lib/format";
+import { signed, tokens } from "~/ui/format";
 
 import { MainButton, QuietButton } from "./Button";
 import { NUMBER } from "./Table";

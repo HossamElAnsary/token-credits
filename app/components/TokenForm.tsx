@@ -1,6 +1,6 @@
 import { type FormEvent, type Ref, useState } from "react";
 
-import { AMOUNT_HINT } from "~/lib/answer";
+import { AMOUNT_HINT } from "~/ui/answer";
 import { MAX_NOTE, cleanNote, parseAmount } from "~/tokens/checks";
 import type { Kind } from "~/tokens/rules";
 
