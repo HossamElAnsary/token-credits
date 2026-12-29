@@ -43,7 +43,8 @@ app/routes/      one file per screen: loader, action, component; check.ts has no
                  it answers "Run the check"
 app/components/  parts shared by the screens; each carries its own Tailwind classes
 app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words),
-                 check.ts (the words of the check's result)
+                 check.ts (the words of the check's result), optimistic.ts (the balance
+                 the page expects while a request is on its way; a guess, never a rule)
 app/db.server.ts the app's one database connection
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen

@@ -94,15 +94,26 @@ The word has wider meanings, which this app does not need: comparing with a seco
 - **After every answer from the server the page reads its data again.** The framework skips that after a 4xx answer, so the route asks for it (`shouldRevalidate`): a refusal is exactly when the page is out of date, because someone else spent first. The message uses the server's numbers, not the page's. After "No answer" the page does not read again: the network may be down, and a failed read would replace the page, and the key it holds, with the error page.
 - **Limits.** The page remembers the key only while it is open: a reload while waiting loses it, and the history then shows whether the spend went through. A request that got "No answer" is not cancelled; it may still finish on the server.
 
+### Optimistic UI: the balance changes at once
+
+On "Confirm" the confirmation closes and the balance already shows the number the page expects, in grey, with "Sending…" under it. The grey is the point: the page never shows as certain a number the server has not confirmed.
+
+- **Where the number comes from.** The kept balance with the request that is on its way applied to it (the framework hands the page the form it sent, `fetcher.formData`). It is a guess for the eye; no rule depends on it.
+- **"Done":** the page reads its data again and the server's number replaces the grey one. The grey number stays until that read has landed, so the old balance does not come back for a moment in between.
+- **Anything else is the rollback.** Refused, busy, not valid: the grey number goes at once and the page shows what the server has. It is seen when someone else spent first: the page expected 10, the server refused, the balance becomes 5.
+- **"No answer":** the number goes back too. The page only guesses while a request is on its way; once it has stopped waiting it does not know, and says so with "No answer". "Try again" shows the grey number again.
+- **A spend the page can already see is too large** shows no number below zero. The confirmation has said "not enough tokens"; the server still gets the request and refuses it.
+- The price: for the length of one request the screen shows a number that may be taken back. On a fast server that is a blink. It is worth it when the server is slow, which is when a screen that does nothing feels broken.
+
 ### The look: Tailwind v4, with the design's values as names
 
 Tailwind is what the framework's own starter and templates ship, so the set-up is the one a React Router developer expects. The design's colours, typefaces and sizes are named once in `@theme` in `app/app.css`, and Tailwind's own palette is switched off, so a class can only use a colour the design has. Long lists of classes live in small components (`app/components/`), not in the screens.
 
-One thing differs from the design pages: a history line shows the date with the time ("28 Dec, 10:15", in the browser's time zone), because a history runs over more than one day. To give that room, the history column on a user's page is the wider of the two.
+Three things differ from the design pages. A history line shows the date with the time ("28 Dec, 10:15", in the browser's time zone), because a history runs over more than one day; to give that room, the history column on a user's page is the wider of the two. The design's state "while the request is on its way: both buttons wait" is gone: the confirmation no longer stays open while waiting, the grey balance took its place. And the balance box has 24px of room above and below instead of 20, for the word under the number.
 
 ## The tests
 
-The tests cover the token rules, the check, the database's own rules and the small helpers behind the page (how a number is written, what the page does with an answer, and the words of the check's result). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
+The tests cover the token rules, the check, the database's own rules and the small helpers behind the page (how a number is written, what the page does with an answer, the balance it expects while waiting, and the words of the check's result). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
 
 One test uses two connections to the same database file. It shows the mechanism rule one rests on: while one write is open, the other waits its limit and writes nothing; once they take turns, the second reads the balance the first one left and is refused. What one thread cannot show is two spends at the very same instant; that part is SQLite's own guarantee of a single writer.
 
