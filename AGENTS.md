@@ -74,6 +74,8 @@ docs/            requirements.md: what the app must do, and where each point is 
 Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one machine, one disk).
                  The demo's host is also listed in react-router.config.ts (allowedActionOrigins):
                  without it the framework refuses every grant and spend sent from a browser there
+.github/workflows/verify.yml  GitHub runs pnpm verify after every push to main and on every pull
+                 request; it only reports, it deploys nothing and holds no secret
 ```
 
 ## Rules that must hold

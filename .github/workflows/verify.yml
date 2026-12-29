@@ -1,0 +1,44 @@
+# Runs the project's own gate, pnpm verify, on a clean machine of GitHub's:
+# after every push to main, and on every pull request. It reports the result
+# beside the commit. It does not deploy and it holds no secret.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The job only reads the code.
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run still going for an older one.
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # A run takes about two minutes; one that hangs is stopped.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Nothing here pushes, so the job keeps no token in its git settings.
+          persist-credentials: false
+
+      # The same Node as the hosted demo's image (Dockerfile).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # pnpm comes through Corepack, in the version package.json names.
+      - run: corepack enable
+
+      # Exactly the packages the lockfile names; a lockfile that is out of
+      # step with package.json fails the run.
+      - run: pnpm install --frozen-lockfile
+
+      # Types, lint, format check, tests and build.
+      - run: pnpm verify

@@ -91,7 +91,7 @@ A loader in `app/routes/` calls `database/reads` with the page number from the a
 | The balances match the history                                                       | Not refused, reported: "Run the check" (`tokens/reconcile.ts`) compares them and repairs nothing |
 | A file stays under 300 lines; no `any`                                               | The linter and TypeScript                                                                        |
 
-All of it runs in `pnpm verify`.
+All of it runs in `pnpm verify`, and GitHub runs that after every push (`.github/workflows/verify.yml`).
 
 ## Left out on purpose
 

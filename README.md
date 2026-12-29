@@ -35,6 +35,8 @@ pnpm start      # serve the production build on http://localhost:3000
 pnpm verify     # types, lint, format check, tests and build in one go
 ```
 
+GitHub runs `pnpm verify` on a clean machine after every push to `main` and on every pull request ([`.github/workflows/verify.yml`](.github/workflows/verify.yml)); the result is the mark beside each commit.
+
 ## Run it in Docker
 
 ```bash
