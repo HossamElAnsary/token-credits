@@ -4,7 +4,7 @@
 // free tokens, and writeLine() for the one line a settle writes.
 
 import { MAX_NOTE, isAmount, isKey } from "./checks";
-import type { Db } from "./db";
+import type { Db } from "~/database/open";
 
 export type Kind = "grant" | "spend";
 

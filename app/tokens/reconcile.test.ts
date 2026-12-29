@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from "vitest";
 
-import { type Db, open } from "./db";
+import { type Db, open } from "~/database/open";
 import { checkBalances } from "./reconcile";
 import { grant } from "./rules";
-import { seedIfEmpty, seedUsers } from "./seed";
+import { seedIfEmpty, seedUsers } from "~/database/seed";
 
 // The token rules write a line and its balance together, so the two cannot
 // disagree through them. These tests therefore damage the data by hand, the

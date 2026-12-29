@@ -11,7 +11,7 @@
 // Each of the three is one write and carries a key, like a grant and a spend.
 
 import { MAX_NOTE, isAmount, isKey } from "./checks";
-import type { Db } from "./db";
+import type { Db } from "~/database/open";
 import {
   type Busy,
   type TokenRequest,

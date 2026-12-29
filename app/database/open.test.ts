@@ -4,9 +4,9 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { expect, test } from "vitest";
 
-import { open } from "./db";
-import { hold } from "./holds";
-import { grant } from "./rules";
+import { open } from "./open";
+import { hold } from "~/tokens/holds";
+import { grant } from "~/tokens/rules";
 import { seedUsers } from "./seed";
 
 // These tests go around the token rules on purpose and write to the tables

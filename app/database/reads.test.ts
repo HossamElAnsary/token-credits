@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "vitest";
 
-import { type Db, open } from "./db";
+import { type Db, open } from "./open";
 import {
   getUser,
   listTransactions,
@@ -8,8 +8,8 @@ import {
   listUsers,
   parseId,
   parsePage,
-} from "./read";
-import { grant } from "./rules";
+} from "./reads";
+import { grant } from "~/tokens/rules";
 import { seedIfEmpty, seedUsers } from "./seed";
 
 const SARA = 1;

@@ -25,7 +25,7 @@ It is version 7, the version the task names, and not 8, which came out in June 2
 
 No database server to install, on a laptop or on a host: `pnpm install && pnpm dev` is the whole set-up. The two rules do not depend on the engine: SQLite has transactions, a rule that a number is never below zero, and a rule that a pair of values exists once.
 
-It is used through better-sqlite3 with plain SQL. The tables are one file, [`app/tokens/schema.sql`](app/tokens/schema.sql), so the rules of the database can be read as SQL, and the one call that matters most, "open this transaction for writing at once", is a documented call of that library.
+It is used through better-sqlite3 with plain SQL. The tables are one file, [`app/database/schema.sql`](app/database/schema.sql), so the rules of the database can be read as SQL, and the one call that matters most, "open this transaction for writing at once", is a documented call of that library.
 
 ### The data: a kept balance, and a history that is only added to
 

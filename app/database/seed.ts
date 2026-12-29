@@ -1,8 +1,8 @@
 // The data the app starts with: five users and a few lines of history.
 // There is no sign-up and no screen that adds a user.
 
-import type { Db } from "./db";
-import { type Outcome, grant, spend } from "./rules";
+import type { Db } from "./open";
+import { type Outcome, grant, spend } from "~/tokens/rules";
 
 const NAMES = ["Sara", "Omar", "Lina", "Youssef", "Nour"];
 

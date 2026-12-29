@@ -1,7 +1,7 @@
 // Reconciliation: do the kept balances match the history?
 // It reads and reports. It repairs nothing.
 
-import type { Db } from "./db";
+import type { Db } from "~/database/open";
 import type { Kind } from "./rules";
 
 export type Mismatch = {

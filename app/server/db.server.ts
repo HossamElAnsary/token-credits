@@ -1,8 +1,8 @@
 // The app's one database connection. The ".server" in the name keeps this
 // file, and the database driver behind it, out of the browser's bundle.
 
-import { type Db, open } from "~/tokens/db";
-import { seedIfEmpty } from "~/tokens/seed";
+import { type Db, open } from "~/database/open";
+import { seedIfEmpty } from "~/database/seed";
 
 // The dev server loads this file again after every edit. Keeping the
 // connection on globalThis means a reload reuses it instead of opening the

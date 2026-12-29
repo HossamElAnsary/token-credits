@@ -1,5 +1,5 @@
 import { tokens } from "~/ui/format";
-import type { OpenHold, Page } from "~/tokens/read";
+import type { OpenHold, Page } from "~/database/reads";
 
 import { RowButton } from "./Button";
 import type { CloseAsk } from "./CloseHoldDialog";

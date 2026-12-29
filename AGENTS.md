@@ -23,7 +23,7 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 - **React Router 7.18.8 in framework mode. Not version 8.** The four `react-router` packages are pinned exactly; do not upgrade them. `create-react-router@latest` and most recent examples are version 8.
 - **The docs for the installed version ship with the package**: `node_modules/react-router/docs/` (start with `start/framework/`). Read those before using an API; they outrank memory and the website's latest pages. The skill in `.claude/skills/react-router/` (the project's own, MIT, copied from the `v7` branch of `remix-run/react-router`) says which file to read for which task.
 - All five `future.v8_*` flags are on in `react-router.config.ts`.
-- SQLite through **better-sqlite3 with plain SQL**. No ORM, no query builder, no migration tool. The tables are one file: `app/tokens/schema.sql`.
+- SQLite through **better-sqlite3 with plain SQL**. No ORM, no query builder, no migration tool. The tables are one file: `app/database/schema.sql`.
 - Styling: **Tailwind v4**, as the framework's starter sets it up (`@tailwindcss/vite`, no config file). The design's colours, fonts and sizes are named values in `@theme` in `app/app.css`; use those names, not a raw colour in a class.
 - ESLint 10 (flat config, `eslint.config.js`) and Prettier with its defaults; the Tailwind plugin sorts the classes.
 - Tests: Vitest, configured in `vitest.config.ts`, kept apart from `vite.config.ts` on purpose so the tests never load the framework's plugin.
@@ -32,15 +32,16 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 
 ```
 app/tokens/      the token rules: a plain module with no framework in it
-  schema.sql     three tables and the database's own seven rules
-  db.ts          open(): the connection and its settings
   checks.ts      what a valid amount, key and note are (pure; the browser may import it)
   rules.ts       grant() and spend(), and the steps holds share with them (one write, the
                  key, the held tokens); writeLine() is the only place a balance changes
   holds.ts       hold(), settle() and release(): tokens set aside now, charged later
-  read.ts        balances, histories, open holds, one page of a table
   reconcile.ts   checkBalances(): do the kept balances match the history; reads only
-  seed.ts        the five users and their sample lines
+app/database/    the database's own files: plain too, no framework in it
+  schema.sql     three tables and the database's own seven rules
+  open.ts        open(): the connection and its settings
+  reads.ts       balances, histories, open holds, one page of a table
+  seed.ts        the five users and their sample lines, written through the token rules
 app/routes/      one file per screen: loader, action, component; check.ts has no screen,
                  it answers "Run the check"; changes.ts has none either, it is the line
                  (server-sent events) on which every open page hears "changed"
@@ -67,12 +68,12 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 
 ## Rules that must hold
 
-1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
+1. **`app/tokens/` and `app/database/` import nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
 2. **A balance changes only inside `writeLine()` in `rules.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
 3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.
-5. **Tests first for anything in `app/tokens/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.
-6. Amounts are whole numbers from 1 to 1,000,000; a note is at most 60 characters; a table page is 10 rows. The limits are constants in `checks.ts` and `read.ts`.
+5. **Tests first for anything in `app/tokens/` and `app/database/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.
+6. Amounts are whole numbers from 1 to 1,000,000; a note is at most 60 characters; a table page is 10 rows. The limits are constants in `checks.ts` and `reads.ts`.
 
 ## Style
 

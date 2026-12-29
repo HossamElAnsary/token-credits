@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { type Db, open } from "./db";
+import { type Db, open } from "~/database/open";
 import { grant, spend, writeLine } from "./rules";
-import { seedUsers } from "./seed";
+import { seedUsers } from "~/database/seed";
 
 const SARA = 1;
 const OMAR = 2;

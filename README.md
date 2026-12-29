@@ -66,6 +66,7 @@ fly apps restart
 
 ```
 app/tokens/      the token rules, holds and the check: plain TypeScript and SQL, no framework inside
+app/database/    the tables, opening the file, the reads for the screens, the sample data
 app/routes/      one file per screen: users, one user, transactions; changes.ts is the
                  line every open page listens on for "something changed"
 app/components/  the parts the screens share: table, pager, message, confirmation, the open holds

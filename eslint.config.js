@@ -28,9 +28,10 @@ export default defineConfig([
   },
 
   {
-    // The token rules are a plain module: they must run, and be tested,
-    // without the framework. AGENTS.md, "Rules that must hold", rule 1.
-    files: ["app/tokens/**"],
+    // The token rules and the database's files are plain modules: they must
+    // run, and be tested, without the framework. AGENTS.md, "Rules that must
+    // hold", rule 1.
+    files: ["app/tokens/**", "app/database/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -46,11 +47,13 @@ export default defineConfig([
                 "react-router/*",
                 "@react-router/*",
               ],
-              message: "app/tokens/ imports nothing from the framework.",
+              message:
+                "app/tokens/ and app/database/ import nothing from the framework.",
             },
             {
               group: ["~/routes/*", "**/routes/*"],
-              message: "app/tokens/ imports nothing from a screen.",
+              message:
+                "app/tokens/ and app/database/ import nothing from a screen.",
             },
           ],
         },

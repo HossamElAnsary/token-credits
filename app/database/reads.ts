@@ -1,8 +1,8 @@
 // Reading: balances, histories, open holds, and one page of a table.
 // Nothing in this file changes the database.
 
-import type { Db } from "./db";
-import type { Kind } from "./rules";
+import type { Db } from "./open";
+import type { Kind } from "~/tokens/rules";
 
 /** Every table shows 10 lines a page: a page reads a fixed number of rows however long the history is. */
 export const PAGE_SIZE = 10;

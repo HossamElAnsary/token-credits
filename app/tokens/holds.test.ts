@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { type Db, open } from "./db";
+import { type Db, open } from "~/database/open";
 import { hold, release, settle } from "./holds";
-import { getUser, listOpenHolds } from "./read";
+import { getUser, listOpenHolds } from "~/database/reads";
 import { checkBalances } from "./reconcile";
 import { grant, spend } from "./rules";
-import { seedUsers } from "./seed";
+import { seedUsers } from "~/database/seed";
 
 const SARA = 1;
 const OMAR = 2;
