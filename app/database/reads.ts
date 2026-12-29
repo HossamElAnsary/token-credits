@@ -156,6 +156,48 @@ export function listOpenHolds(
   );
 }
 
+/**
+ * Runs the steps as one read transaction: everything they read is seen at one
+ * moment, so a write that lands meanwhile cannot look like a difference.
+ */
+export function inOneRead<T>(db: Db, steps: () => T): T {
+  return db.transaction(steps)();
+}
+
+/** Every user's kept balance, by id. Read by the check. */
+export function listBalances(
+  db: Db,
+): { id: number; name: string; balance: number }[] {
+  return db
+    .prepare("SELECT id, name, balance FROM users ORDER BY id")
+    .all() as { id: number; name: string; balance: number }[];
+}
+
+/**
+ * Every history line, oldest first within each user. Read by the check. The
+ * rows are handed over one at a time, so the whole history is never held in
+ * memory.
+ */
+export function walkLines(db: Db): IterableIterator<{
+  userId: number;
+  kind: Kind;
+  amount: number;
+  balanceAfter: number;
+}> {
+  return db
+    .prepare(
+      `SELECT user_id AS userId, kind, amount, balance_after AS balanceAfter
+         FROM transactions
+        ORDER BY user_id, id`,
+    )
+    .iterate() as IterableIterator<{
+    userId: number;
+    kind: Kind;
+    amount: number;
+    balanceAfter: number;
+  }>;
+}
+
 function count(db: Db, sql: string, parameters: number[] = []): number {
   return (db.prepare(sql).get(...parameters) as { total: number }).total;
 }

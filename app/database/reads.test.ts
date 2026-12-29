@@ -3,11 +3,14 @@ import { beforeEach, expect, test } from "vitest";
 import { type Db, open } from "./open";
 import {
   getUser,
+  inOneRead,
+  listBalances,
   listTransactions,
   listUserNames,
   listUsers,
   parseId,
   parsePage,
+  walkLines,
 } from "./reads";
 import { grant } from "~/tokens/rules";
 import { seedIfEmpty, seedUsers } from "./seed";
@@ -237,4 +240,36 @@ test.each([
   [null, null],
 ])("parseId(%j) is %j", (text, id) => {
   expect(parseId(text)).toBe(id);
+});
+
+test("listBalances gives every user's kept balance, by id", () => {
+  seedIfEmpty(db);
+
+  expect(listBalances(db)).toEqual([
+    { id: 1, name: "Sara", balance: 70 },
+    { id: 2, name: "Omar", balance: 40 },
+    { id: 3, name: "Lina", balance: 0 },
+    { id: 4, name: "Youssef", balance: 250 },
+    { id: 5, name: "Nour", balance: 15 },
+  ]);
+});
+
+test("walkLines gives every line, oldest first within each user", () => {
+  seedIfEmpty(db);
+
+  expect([...walkLines(db)]).toEqual([
+    { userId: 1, kind: "grant", amount: 100, balanceAfter: 100 },
+    { userId: 1, kind: "spend", amount: 30, balanceAfter: 70 },
+    { userId: 2, kind: "grant", amount: 40, balanceAfter: 40 },
+    { userId: 4, kind: "grant", amount: 300, balanceAfter: 300 },
+    { userId: 4, kind: "spend", amount: 50, balanceAfter: 250 },
+    { userId: 5, kind: "grant", amount: 20, balanceAfter: 20 },
+    { userId: 5, kind: "spend", amount: 5, balanceAfter: 15 },
+  ]);
+});
+
+test("inOneRead gives back what its steps return", () => {
+  seedIfEmpty(db);
+
+  expect(inOneRead(db, () => listBalances(db).length)).toBe(5);
 });

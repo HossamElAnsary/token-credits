@@ -2,7 +2,7 @@
 // It reads and reports. It repairs nothing.
 
 import type { Db } from "~/database/open";
-import type { Kind } from "~/database/types";
+import { inOneRead, listBalances, walkLines } from "~/database/reads";
 
 import type { Check, Mismatch } from "./types";
 
@@ -27,10 +27,8 @@ type Running = {
 export function checkBalances(db: Db): Check {
   // One read transaction: the users and the lines are seen at one moment, so
   // a grant that lands while the check runs cannot look like a difference.
-  const read = db.transaction((): Check => {
-    const users = db
-      .prepare("SELECT id, name, balance FROM users ORDER BY id")
-      .all() as { id: number; name: string; balance: number }[];
+  return inOneRead(db, (): Check => {
+    const users = listBalances(db);
 
     const running = new Map<number, Running>(
       users.map((user) => [
@@ -41,21 +39,8 @@ export function checkBalances(db: Db): Check {
 
     // Oldest first within each user. The rows are walked one at a time, so
     // the whole history is never held in memory.
-    const lines = db
-      .prepare(
-        `SELECT user_id AS userId, kind, amount, balance_after AS balanceAfter
-           FROM transactions
-          ORDER BY user_id, id`,
-      )
-      .iterate() as IterableIterator<{
-      userId: number;
-      kind: Kind;
-      amount: number;
-      balanceAfter: number;
-    }>;
-
     let count = 0;
-    for (const line of lines) {
+    for (const line of walkLines(db)) {
       count += 1;
       const user = running.get(line.userId);
       // The database refuses a line without a user (a foreign key), so this
@@ -96,6 +81,4 @@ export function checkBalances(db: Db): Check {
 
     return { users: users.length, lines: count, mismatches };
   });
-
-  return read();
 }
