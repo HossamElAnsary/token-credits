@@ -149,7 +149,12 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
   // Optimistic UI: while the request is on its way the page already shows the
   // balance it expects, in grey. The server's answer replaces it: its own
   // number after "done", the old number after anything else.
-  const expected = expectedBalance(user.balance, {
+  //
+  // The guess starts from the balance at Confirm, not from the one on the page
+  // now: after a lost answer the page may have read again (live updates) and
+  // already hold this spend, and "Try again" must not take it off twice.
+  const [sentFrom, setSentFrom] = useState(user.balance);
+  const expected = expectedBalance(sentFrom, {
     state: fetcher.state,
     sent: fetcher.formData,
     answer,
@@ -187,6 +192,7 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
   function confirm() {
     if (!intent || sending) return;
     dialog.current?.close();
+    setSentFrom(user.balance);
     send(intent);
   }
 
