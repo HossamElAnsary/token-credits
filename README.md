@@ -6,6 +6,12 @@ One project: React Router 7 in framework mode (React on the screen, loaders and 
 
 The look follows the public site of the company this was written for. Its logo and its name were left out on purpose.
 
+## The hosted demo
+
+**https://token-credits-demo.fly.dev**
+
+It is public and has no login, so anyone with the link can grant and spend; the data is whatever the last visitors left. One address may send 30 grants and spends a minute. The machine sleeps when nobody visits, and the first visit wakes it in under a second.
+
 ## Run it
 
 You need Node.js 22 or later and pnpm (`corepack enable` gives you the version this project names).
@@ -27,6 +33,33 @@ pnpm format     # Prettier rewrites the files
 pnpm build      # the production build
 pnpm start      # serve the production build on http://localhost:3000
 pnpm verify     # types, lint, format check, tests and build in one go
+```
+
+## Run it in Docker
+
+```bash
+docker build -t token-credits .
+docker run -p 3000:3000 -v token-credits-data:/data -e DATABASE_PATH=/data/tokens.db token-credits
+```
+
+## Deploy it (Fly.io)
+
+The demo runs on Fly.io from the `Dockerfile` and `fly.toml` in this folder: one small machine, and one disk for the SQLite file. With an account and the `fly` tool, under an app name of your own:
+
+1. Put your app's name in `fly.toml` (`app`) and in `react-router.config.ts` (`allowedActionOrigins`, as `your-name.fly.dev`). Without the second one, the framework refuses every grant and spend sent from a browser.
+2. Create the app and its disk, and deploy:
+
+```bash
+fly apps create your-name
+fly volumes create data --region fra --size 1 --app your-name
+fly deploy --ha=false   # one machine: the SQLite file is on one disk
+```
+
+To start the demo again from the five sample users, delete the database file and restart (the file is made and seeded at the next start):
+
+```bash
+fly ssh console -C "sh -c 'rm -f /data/tokens.db /data/tokens.db-wal /data/tokens.db-shm'"
+fly apps restart
 ```
 
 ## Where things are

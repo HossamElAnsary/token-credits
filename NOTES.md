@@ -105,6 +105,26 @@ On "Confirm" the confirmation closes and the balance already shows the number th
 - **A spend the page can already see is too large** shows no number below zero. The confirmation has said "not enough tokens"; the server still gets the request and refuses it.
 - The price: for the length of one request the screen shows a number that may be taken back. On a fast server that is a blink. It is worth it when the server is slow, which is when a screen that does nothing feels broken.
 
+### The rate limiter: 30 grants and spends a minute per address
+
+The hosted demo is public and has no login, so anyone with the link can grant and spend. That is wanted: it is how the two rules can be tried. The limiter keeps one visitor, or one script, from flooding it.
+
+- **What it counts:** grants and spends only, per visitor's address, 30 in any minute. Reading a page is never limited. A request over the limit is turned away before anything is read or written: status 429, a `Retry-After` header with the seconds to wait, and on the page "Too many requests from this address. Nothing was written. Try again in a minute."
+- **Any minute, not clock minutes.** It remembers when each counted request came and forgets it a minute later. Counting per clock minute is simpler, but lets 60 through in two seconds around the turn of the minute.
+- **Written by hand**, about thirty lines with tests, in `app/rate-limit.server.ts`. The known libraries for it are middleware for a server this app does not have; the framework's own server is used as it comes.
+- **The counts live in the server's memory.** Enough for one copy of the server. Two copies would each count on their own, and a restart forgets the counts; with more copies the counts belong in a shared store.
+- **Switched on by a setting** (`RATE_LIMIT_PER_MINUTE`, given in `fly.toml`). Without it there is no limit, so on your own machine a script can send a hundred spends at once to watch rule one hold. A setting that is not a whole number above zero stops the server at the start: a limit that silently is not there would be worse.
+- **Its weak points.** The address comes from a header the host's proxy sets (`Fly-Client-IP`). Fly.io's pages do not say whether a visitor can set that header themselves, so it was tried on the demo: once over the limit, five more requests, each with a forged address in that header, were all refused. Visitors behind one office address share one count. And the limit slows a flood down; it does not stop someone patient.
+
+### The hosted demo: Fly.io, one machine, one disk
+
+- **Why Fly.io.** The data is one SQLite file, so the host must give the server a disk that survives a restart and a new deploy. Fly.io has one (a volume) and deploys a Docker image straight from the folder. The `Dockerfile` has the shape of the framework's own Docker template, with pnpm.
+- **One machine, on purpose.** A volume belongs to one machine, and the token rules rest on one writer to one file. `fly deploy --ha=false` keeps the host from adding a second machine.
+- **It sleeps when nobody visits.** The machine is frozen, not shut down: measured on the demo, the first visit after a freeze took 0.8 seconds, after a full stop 5 seconds.
+- **Anyone can write.** The task leaves login out, and a reviewer must be able to try a spend, a refusal and the confirmation. The rate limiter bounds the damage, and the data is reset by hand (the command is in the README).
+- **What only the live demo showed.** Sent from a browser, every grant and spend was refused with status 400, while the same request from the command line went through. The framework compares the page's address with the address the server sees; the host's proxy ends the https connection, so the server sees http, and the two differ. The framework's setting for this, `allowedActionOrigins`, now lists the demo's host. A request carrying a stranger's origin is still refused. The local Docker run could not show it: no proxy, no https.
+- **Checked on the demo:** every page; the limit (30 pass, the 31st gets 429 with the seconds to wait); the data after a restart and after a new deploy; the reset by hand; a spend, a refusal and the check from a real browser.
+
 ### The look: Tailwind v4, with the design's values as names
 
 Tailwind is what the framework's own starter and templates ship, so the set-up is the one a React Router developer expects. The design's colours, typefaces and sizes are named once in `@theme` in `app/app.css`, and Tailwind's own palette is switched off, so a class can only use a colour the design has. Long lists of classes live in small components (`app/components/`), not in the screens.
@@ -123,7 +143,7 @@ The limits are described; no figure is given, because nothing was measured.
 
 - **One write at a time, for all users.** A grant for one user waits for a spend of another. A write waits at most 5 seconds for its turn, then the server answers "busy" and nothing was written; the key makes trying again safe.
 - **While a write waits, the whole server waits.** The database driver is synchronous: it does one thing at a time and holds the server's one thread while it does. That is fine while this server is the only writer, because then no write ever waits. With a second writer on the same file it shows: tried with the write lock held by another process, a spend answered "busy" after 5 seconds, and page reads sent in the same moment took as long.
-- **One machine.** The data is one file on one disk, and the app is one copy of the server.
+- **One machine.** The data is one file on one disk, and the app is one copy of the server. The rate limiter's counts are in that copy's memory for the same reason.
 - **Reads stay cheap.** The tables are shown in pages of 10, cut by the database, so a page reads a fixed number of rows however long the history grows. Write-ahead logging lets another connection read while a write is open; inside this one server process it changes nothing, for the reason above.
 - **The next step** is PostgreSQL with a lock on one user's row, so that two users never wait for each other and the server can run as several copies. The token rules would keep their shape: the same four steps inside one transaction.
 
@@ -132,6 +152,7 @@ The limits are described; no figure is given, because nothing was measured.
 - **Keep the refusals too**, in a second table, so that a key always gets the same answer, a refusal included.
 - **The check on a timer**, with an alert, instead of a button somebody must remember to press. And its wider meanings: comparing with a second system's records, and double entry, where tokens move between accounts and every movement adds up to zero.
 - **The screens under test.** The browser runs described above, kept as automated tests.
+- **Telling "the server refused the request outright" from "no answer".** Today a request the framework itself rejects reaches the page as "No answer", which invites a retry that cannot work. That is how the refused origin first showed on the demo.
 - **The key surviving a reload**, kept in the browser's session storage until its request has an answer.
 - **A page of its own for a missing user**, and the small accessibility gaps a review listed: the focus after a bad amount and after choosing a user in the filter, a title per screen.
 - **PostgreSQL**, as described under heavier use.
