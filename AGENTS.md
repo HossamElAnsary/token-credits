@@ -32,15 +32,18 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 
 ```
 app/tokens/      the token rules: a plain module with no framework in it
-  schema.sql     two tables and the database's own two rules
+  schema.sql     two tables and the database's own four rules
   db.ts          open(): the connection and its settings
   checks.ts      what a valid amount, key and note are (pure; the browser may import it)
   rules.ts       grant() and spend(): the only place a balance changes
   read.ts        balances, histories, one page of a table
+  reconcile.ts   checkBalances(): do the kept balances match the history; reads only
   seed.ts        the five users and their sample lines
-app/routes/      one file per screen: loader, action, component
+app/routes/      one file per screen: loader, action, component; check.ts has no screen,
+                 it answers "Run the check"
 app/components/  parts shared by the screens; each carries its own Tailwind classes
-app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words)
+app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words),
+                 check.ts (the words of the check's result)
 app/db.server.ts the app's one database connection
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
@@ -51,7 +54,7 @@ design/          the approved look, as plain HTML pages with every value inline
 
 1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action reads the form, calls `grant` or `spend`, and shows the outcome. No token rule is written in a route.
 2. **A balance changes only inside `apply()` in `rules.ts`**, inside one write transaction opened with `.immediate()`. Do not write to `users.balance` or to `transactions` anywhere else.
-3. **History lines are only added.** Never update or delete a row of `transactions`.
+3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.
 5. **Tests first for anything in `app/tokens/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.
 6. Amounts are whole numbers from 1 to 1,000,000; a note is at most 60 characters; a table page is 10 rows. The limits are constants in `checks.ts` and `read.ts`.

@@ -33,7 +33,7 @@ Two tables. `users` keeps the balance as a number. `transactions` keeps one row 
 
 - The balance is **kept**, not added up from the history on every read. Only a number that exists can be guarded by the database, and reading it is one row.
 - A line is **only added**, never changed or deleted. A mistake is put right by a new line, so the history always explains the balance.
-- The price of keeping the number: it and the history could disagree, through a fault in the code or a change made by hand in the file. Checking that they agree is what "reconciliation" means here.
+- The price of keeping the number: it and the history could disagree, through a fault in the code or a change made by hand in the file. Checking that they agree is what "reconciliation" means here; the check is described below.
 
 ### Rule one: a user can never spend more than they have
 
@@ -57,14 +57,32 @@ Every spend carries an **idempotency key**, and the server charges a key once.
 - **A grant carries a key too.** This goes beyond the task's wording, which names only spends. A grant sent twice creates tokens from nothing, and only a key tells a double click from two grants of 100 made on purpose.
 - The rule is **written by hand**: a few lines inside the transaction. The libraries found for it are middleware for other frameworks.
 
-### Two nets in the database itself
+### Four nets in the database itself
 
 Both rules are also rules of the database, so they hold even if the code above them were wrong:
 
 - `CHECK (balance >= 0)`: a balance is never below zero.
 - `UNIQUE (user_id, idempotency_key)`: a key exists once per user.
 
-In normal running neither is ever triggered: the transaction checks first. If one is, it is a fault in the code, and the error is not swallowed.
+Two more guard the history. "Lines are only added" was a promise of the code; now the database refuses the opposite:
+
+- a trigger refuses **changing** a history line;
+- a trigger refuses **deleting** one. Replacing a line (`INSERT OR REPLACE`) is a delete underneath, and SQLite tells the trigger about it only with `recursive_triggers` switched on, so `open()` switches it on. A test found that.
+
+In normal running none of the four is ever triggered: the transaction checks first, and the code never changes a line. If one is, it is a fault in the code, and the error is not swallowed.
+
+What the nets do not cover: someone who opens the file with another tool can remove a trigger, or change a kept balance to any number that is not below zero. That is what the check is for.
+
+### Reconciliation: do the balances match the history?
+
+The Transactions screen has a button, "Run the check". The check reads every user and every history line, all of them and never one page, inside one read, so it sees one moment of the data. For each user it asks two things:
+
+1. **The total.** Grants minus spends must equal the kept balance.
+2. **Line by line.** Each line's "balance after" must follow from the line before it. Two wrong lines can cancel out in the total; this is what finds them, and it names the first line that does not follow.
+
+It **reports and repairs nothing**. A difference means a fault or a hand edit, and which side is right is a person's decision: the history may be the damaged one. The tests damage a balance and a line by hand and expect the check to fail; a check that was only ever seen passing proves little.
+
+The word has wider meanings, which this app does not need: comparing with a second system (a payment provider's records), and double entry, where every movement has two sides that must add up to zero. Both are under "with more time".
 
 ### From the page: a confirmation, one key per decision, and "no answer"
 
@@ -84,7 +102,7 @@ One thing differs from the design pages: a history line shows the date with the 
 
 ## The tests
 
-The tests cover the token rules and the two small helpers behind the page (how a number is written, and what the page does with an answer). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
+The tests cover the token rules, the check, the database's own rules and the small helpers behind the page (how a number is written, what the page does with an answer, and the words of the check's result). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
 
 One test uses two connections to the same database file. It shows the mechanism rule one rests on: while one write is open, the other waits its limit and writes nothing; once they take turns, the second reads the balance the first one left and is refused. What one thread cannot show is two spends at the very same instant; that part is SQLite's own guarantee of a single writer.
 
@@ -101,7 +119,7 @@ The limits are described; no figure is given, because nothing was measured.
 ## With more time
 
 - **Keep the refusals too**, in a second table, so that a key always gets the same answer, a refusal included.
-- **A check that the books agree**: for every user, the kept balance against the sum of the history, shown on a screen. The two can only differ through a fault or a hand edit of the file, and today nothing would notice.
+- **The check on a timer**, with an alert, instead of a button somebody must remember to press. And its wider meanings: comparing with a second system's records, and double entry, where tokens move between accounts and every movement adds up to zero.
 - **The screens under test.** The browser runs described above, kept as automated tests.
 - **The key surviving a reload**, kept in the browser's session storage until its request has an answer.
 - **A page of its own for a missing user**, and the small accessibility gaps a review listed: the focus after a bad amount and after choosing a user in the filter, a title per screen.
