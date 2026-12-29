@@ -32,6 +32,23 @@ const ABOVE = {
     "app/tokens/ and app/database/ import nothing from the layers above them.",
 };
 
+const SCREENS = {
+  group: ["~/routes/*", "**/routes/*"],
+  message: "app/tokens/ and app/database/ import nothing from a screen.",
+};
+
+const WRITES = {
+  group: ["~/database/writes", "**/database/writes"],
+  message:
+    "Every write goes through the rules in app/tokens/: only they call app/database/writes.",
+};
+
+const DATA = {
+  group: ["~/database/*", "!~/database/types"],
+  message:
+    "The browser's code takes only types from app/database/ (database/types).",
+};
+
 const RULES = {
   group: ["~/tokens/*", "**/tokens/*"],
   message:
@@ -69,9 +86,12 @@ export default defineConfig([
   // that two blocks match, the later block's options replace the earlier
   // one's. So each block below carries everything that holds for its files.
   {
-    // Everything in the two lower layers, tests included.
+    // Everything in the two lower layers, tests included. A test may reach
+    // across these two layers to make real data, but never into a screen.
     files: ["app/tokens/**", "app/database/**"],
-    rules: { "no-restricted-imports": ["error", { patterns: [FRAMEWORK] }] },
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [FRAMEWORK, SCREENS] }],
+    },
   },
   {
     // The rules know nothing above them.
@@ -98,6 +118,21 @@ export default defineConfig([
     files: ["app/database/seed.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [FRAMEWORK, ABOVE] }],
+    },
+  },
+  {
+    // Every write goes through the rules: nothing above them calls the steps
+    // of a write itself.
+    files: ["app/routes/**", "app/server/**", "app/root.tsx"],
+    ignores: ["**/*.test.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [WRITES] }] },
+  },
+  {
+    // What may reach a browser takes nothing from the data but its types.
+    files: ["app/ui/**", "app/components/**"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [WRITES, DATA] }],
     },
   },
   {
