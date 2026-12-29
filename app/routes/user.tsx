@@ -17,6 +17,7 @@ import { type Ask, TokenForm } from "~/components/TokenForm";
 import { db } from "~/db.server";
 import {
   ANSWER_WAIT_MS,
+  type Limited,
   isNoAnswer,
   messageFor,
   orNoAnswer,
@@ -24,6 +25,7 @@ import {
 } from "~/lib/answer";
 import { tokens } from "~/lib/format";
 import { expectedBalance } from "~/lib/optimistic";
+import { secondsToWait } from "~/rate-limit.server";
 import { cleanNote, parseAmount } from "~/tokens/checks";
 import { getUser, listTransactions, parseId, parsePage } from "~/tokens/read";
 import { type Outcome, grant, spend } from "~/tokens/rules";
@@ -47,6 +49,17 @@ export function loader({ params, url }: Route.LoaderArgs) {
 // The server's side of a grant or a spend. It reads the form, hands it to the
 // token rules and reports what they decided. It decides nothing itself.
 export async function action({ params, request }: Route.ActionArgs) {
+  // On the hosted demo: too many grants and spends from one address are
+  // turned away here, before anything is read or written.
+  const wait = secondsToWait(request);
+  if (wait > 0) {
+    const limited: Limited = { status: "limited" };
+    return data(limited, {
+      status: 429,
+      headers: { "Retry-After": String(wait) },
+    });
+  }
+
   const form = await request.formData();
   const kind = form.get("kind");
   if (kind !== "grant" && kind !== "spend") {
@@ -68,6 +81,12 @@ export async function action({ params, request }: Route.ActionArgs) {
 
   // Returned, not thrown: a refusal is an answer the page shows, not an error.
   return data(outcome, { status: statusOf(outcome) });
+}
+
+// A header the action sets (the rate limiter's "Retry-After") is sent only if
+// the route passes it on.
+export function headers({ actionHeaders }: Route.HeadersArgs) {
+  return actionHeaders;
 }
 
 // The browser's side: it passes the request on to the action above and waits

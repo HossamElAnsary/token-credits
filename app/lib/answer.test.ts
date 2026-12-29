@@ -152,3 +152,11 @@ test("only the browser's own 'no answer' counts as no answer", () => {
   expect(isNoAnswer(null)).toBe(false);
   expect(isNoAnswer("no_answer")).toBe(false);
 });
+
+test("too many requests from one address: nothing was written, try again in a minute", () => {
+  expect(messageFor({ status: "limited" }, "Sara")).toEqual({
+    tone: "busy",
+    tag: "Too many",
+    text: "Too many requests from this address. Nothing was written. Try again in a minute.",
+  });
+});

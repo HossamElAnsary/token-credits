@@ -13,8 +13,11 @@ export const ANSWER_WAIT_MS = 10_000;
 
 export type NoAnswer = { status: "no_answer" };
 
-/** What the page gets back: the server's outcome, or the browser's own "no answer came". */
-export type Answer = Outcome | NoAnswer;
+/** The rate limiter turned the request away before the token rules saw it. */
+export type Limited = { status: "limited" };
+
+/** What the page gets back: the server's outcome, the rate limiter's "too many", or the browser's own "no answer came". */
+export type Answer = Outcome | Limited | NoAnswer;
 
 /** True only for the browser's own "no answer came", whatever else is handed in. */
 export function isNoAnswer(value: unknown): value is NoAnswer {
@@ -115,6 +118,12 @@ export function messageFor(
         tone: "busy",
         tag: "Busy",
         text: "Nothing was written. Try again in a moment.",
+      };
+    case "limited":
+      return {
+        tone: "busy",
+        tag: "Too many",
+        text: "Too many requests from this address. Nothing was written. Try again in a minute.",
       };
     case "invalid":
       return {
