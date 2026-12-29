@@ -1,6 +1,7 @@
 -- Everything the app keeps: two tables.
--- Both of the app's rules are also rules of the database itself (the two "nets"),
--- so they hold even if the code above it were wrong.
+-- Both of the app's rules are also rules of the database itself (nets 1 and 2),
+-- so they hold even if the code above it were wrong. Nets 3 and 4, at the end,
+-- guard the history.
 
 CREATE TABLE IF NOT EXISTS users (
   id      INTEGER PRIMARY KEY,
@@ -33,3 +34,18 @@ CREATE TABLE IF NOT EXISTS transactions (
 
 -- One user's history, newest first, without sorting.
 CREATE INDEX IF NOT EXISTS transactions_by_user ON transactions (user_id, id);
+
+-- Nets 3 and 4: a history line is never changed and never deleted. The code
+-- has no statement that does either; these stop a mistake, or a hand, that
+-- tries. A line that is wrong is put right by a new line.
+CREATE TRIGGER IF NOT EXISTS transactions_are_not_changed
+BEFORE UPDATE ON transactions
+BEGIN
+  SELECT RAISE(ABORT, 'history lines are only added: a line cannot be changed');
+END;
+
+CREATE TRIGGER IF NOT EXISTS transactions_are_not_deleted
+BEFORE DELETE ON transactions
+BEGIN
+  SELECT RAISE(ABORT, 'history lines are only added: a line cannot be deleted');
+END;

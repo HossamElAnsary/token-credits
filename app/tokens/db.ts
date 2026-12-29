@@ -26,6 +26,9 @@ export function open(path: string, options: { waitMs?: number } = {}): Db {
   db.pragma("journal_mode = WAL");
   // SQLite checks "REFERENCES users (id)" only when this is switched on.
   db.pragma("foreign_keys = ON");
+  // "INSERT OR REPLACE" removes a row without telling the rule against
+  // deleting a history line, unless this is switched on.
+  db.pragma("recursive_triggers = ON");
   db.exec(schema);
   return db;
 }

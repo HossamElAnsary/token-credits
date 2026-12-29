@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 import { open } from "./db";
+import { grant } from "./rules";
 import { seedUsers } from "./seed";
 
 // These tests go around the token rules on purpose and write to the tables
@@ -59,4 +60,45 @@ test("open() makes the folder of a new database file", () => {
 
   expect(existsSync(file)).toBe(true);
   rmSync(folder, { recursive: true });
+});
+
+test("the database refuses changing a history line", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+
+  const change = db.prepare("UPDATE transactions SET amount = 1");
+
+  expect(() => change.run()).toThrow(/only added/);
+});
+
+test("the database refuses deleting a history line", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+
+  const remove = db.prepare("DELETE FROM transactions");
+
+  expect(() => remove.run()).toThrow(/only added/);
+});
+
+test("the database refuses replacing a history line", () => {
+  const db = open(":memory:");
+  seedUsers(db);
+  grant(db, { userId: 1, amount: 100, key: "line-0001", note: null });
+  const { id } = db.prepare("SELECT id FROM transactions").get() as {
+    id: number;
+  };
+
+  // "INSERT OR REPLACE" removes the old row and writes a new one in its place.
+  const replace = db.prepare(
+    `INSERT OR REPLACE INTO transactions
+       (id, user_id, kind, amount, balance_after, idempotency_key, note, created_at)
+     VALUES (?, 1, 'grant', 1, 1, 'line-0002', NULL, '2026-12-29T00:00:00.000Z')`,
+  );
+
+  expect(() => replace.run(id)).toThrow(/only added/);
+  expect(db.prepare("SELECT amount FROM transactions").all()).toEqual([
+    { amount: 100 },
+  ]);
 });
