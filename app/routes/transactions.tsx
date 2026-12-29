@@ -1,10 +1,13 @@
-import { Form, useSubmit } from "react-router";
+import { Form, useFetcher, useSubmit } from "react-router";
 
 import { Arrow } from "~/components/Arrow";
+import { QuietButton } from "~/components/Button";
 import { HistoryTable } from "~/components/HistoryTable";
+import { Message } from "~/components/Message";
 import { PageHeading, Panel } from "~/components/Panel";
 import { Pager } from "~/components/Pager";
 import { db } from "~/db.server";
+import { messageForCheck } from "~/lib/check";
 import {
   listTransactions,
   listUserNames,
@@ -13,6 +16,7 @@ import {
 } from "~/tokens/read";
 
 import type { Route } from "./+types/transactions";
+import type { loader as checkLoader } from "./check";
 
 export function loader({ url }: Route.LoaderArgs) {
   const users = listUserNames(db);
@@ -34,6 +38,10 @@ export function loader({ url }: Route.LoaderArgs) {
 export default function Transactions({ loaderData }: Route.ComponentProps) {
   const { users, userId, page } = loaderData;
   const submit = useSubmit();
+  // The check is asked for only when its button is pressed, and its result
+  // stays on the screen until the button is pressed again.
+  const check = useFetcher<typeof checkLoader>();
+  const result = check.data ? messageForCheck(check.data) : null;
 
   return (
     <>
@@ -78,6 +86,29 @@ export default function Transactions({ loaderData }: Route.ComponentProps) {
       <Panel>
         <HistoryTable lines={page.rows} withUser />
         <Pager page={page} noun="Lines" label="Pages of transactions" />
+      </Panel>
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-[260px] flex-1 flex-col gap-1.5">
+            <h2 className="text-xl font-medium tracking-[-0.4px]">
+              Do the balances match the history?
+            </h2>
+            <p className="text-sm text-stone">
+              The check adds up every user's lines and compares the result with
+              the kept balance. It changes nothing.
+            </p>
+          </div>
+          <check.Form method="get" action="/check">
+            <QuietButton type="submit" disabled={check.state !== "idle"}>
+              Run the check
+            </QuietButton>
+          </check.Form>
+        </div>
+        {result && (
+          <Message tone={result.tone} tag={result.tag}>
+            {result.text}
+          </Message>
+        )}
       </Panel>
     </>
   );
