@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   created_at      TEXT    NOT NULL,
   -- Net 2: a key exists once per user among the history lines. That a key is
   -- not used for a line and for a hold as well is checked by the code
-  -- (findKey in rules.ts), before anything is written.
+  -- (findKey in writes.ts), before anything is written.
   UNIQUE (user_id, idempotency_key)
 ) STRICT;
 

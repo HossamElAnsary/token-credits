@@ -33,13 +33,15 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 ```
 app/tokens/      the token rules: a plain module with no framework in it
   checks.ts      what a valid amount, key and note are (pure; the browser may import it)
-  rules.ts       grant() and spend(), and the steps holds share with them (one write, the
-                 key, the held tokens); writeLine() is the only place a balance changes
+  rules.ts       grant() and spend(), as decisions; the steps they take are in
+                 database/writes.ts
   holds.ts       hold(), settle() and release(): tokens set aside now, charged later
   reconcile.ts   checkBalances(): do the kept balances match the history; reads only
 app/database/    the database's own files: plain too, no framework in it
   schema.sql     three tables and the database's own seven rules
   open.ts        open(): the connection and its settings
+  writes.ts      the steps of one write: inOneWrite(), the key, the balance, the held
+                 tokens, a hold; writeLine() is the only place a balance changes
   reads.ts       balances, histories, open holds, one page of a table
   seed.ts        the five users and their sample lines, written through the token rules
 app/routes/      one file per screen: loader, action, component; check.ts has no screen,
@@ -69,7 +71,7 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 ## Rules that must hold
 
 1. **`app/tokens/` and `app/database/` import nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
-2. **A balance changes only inside `writeLine()` in `rules.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
+2. **A balance changes only inside `writeLine()` in `app/database/writes.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
 3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.
 5. **Tests first for anything in `app/tokens/` and `app/database/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.

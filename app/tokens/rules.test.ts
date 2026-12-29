@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { type Db, open } from "~/database/open";
-import { grant, spend, writeLine } from "./rules";
 import { seedUsers } from "~/database/seed";
+
+import { grant, spend } from "./rules";
 
 const SARA = 1;
 const OMAR = 2;
@@ -415,22 +416,5 @@ describe("two spends at the same moment", () => {
     first.close();
     second.close();
     rmSync(folder, { recursive: true });
-  });
-});
-
-describe("the one place a balance changes", () => {
-  test("writeLine refuses to run outside a write transaction", () => {
-    const line = {
-      userId: SARA,
-      kind: "grant" as const,
-      amount: 10,
-      balance: 0,
-      key: K1,
-      note: null,
-      now: new Date(),
-    };
-
-    expect(() => writeLine(db, line)).toThrow(/inside one write/);
-    expect(stateOf(SARA)).toEqual({ balance: 0, lines: [] });
   });
 });

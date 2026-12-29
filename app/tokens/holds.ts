@@ -6,15 +6,24 @@
 // A hold changes no balance and is no history line. What it changes is rule
 // one: the tokens a user can spend or hold are the balance minus the open
 // holds. Only settle() charges, and it writes its one spend line through
-// writeLine() in rules.ts, like every other spend.
+// writeLine() in database/writes.ts, like every other spend. No SQL here.
 //
 // Each of the three is one write and carries a key, like a grant and a spend.
 
-import { MAX_NOTE, isAmount, isKey } from "./checks";
 import type { Db } from "~/database/open";
-import type { HeldRow } from "~/database/types";
+import type { HeldRow, Used } from "~/database/types";
+import {
+  balanceOf,
+  closeHold,
+  findHold,
+  findKey,
+  heldOf,
+  inOneWrite,
+  placeHold,
+  writeLine,
+} from "~/database/writes";
 
-import { findKey, heldOf, inOneWrite, writeLine } from "./rules";
+import { MAX_NOTE, isAmount, isKey } from "./checks";
 import type { HoldOutcome, TokenRequest } from "./types";
 
 /** Sets tokens aside. Refused when it asks for more than is free. */
@@ -42,32 +51,19 @@ export function hold(
     }
 
     // 2. How many tokens does the user have, and how many of them are held?
-    const user = db
-      .prepare("SELECT balance FROM users WHERE id = ?")
-      .get(userId) as { balance: number } | undefined;
-    if (!user) return { status: "invalid", reason: "user" };
+    const balance = balanceOf(db, userId);
+    if (balance === null) return { status: "invalid", reason: "user" };
     const held = heldOf(db, userId);
 
     // 3. Rule one: never hold more than is free.
-    if (amount > user.balance - held) {
-      return {
-        status: "refused",
-        kind: "hold",
-        balance: user.balance,
-        held,
-        amount,
-      };
+    if (amount > balance - held) {
+      return { status: "refused", kind: "hold", balance, held, amount };
     }
 
     // 4. The hold. The balance stays as it is.
-    const { lastInsertRowid } = db
-      .prepare(
-        `INSERT INTO holds (user_id, amount, state, idempotency_key, note, created_at)
-         VALUES (?, ?, 'open', ?, ?, ?)`,
-      )
-      .run(userId, amount, key, note, now.toISOString());
+    const holdId = placeHold(db, { userId, amount, key, note, now });
 
-    return { ...done, holdId: Number(lastInsertRowid), replayed: false };
+    return { ...done, holdId, replayed: false };
   });
 }
 
@@ -111,10 +107,12 @@ export function settle(
     // The hold is closed first and the charge written second: the database
     // itself refuses a balance below the open holds, and until the hold is
     // closed it still counts as one.
-    close(db, holdId, "settled", key, now);
-    const { balance } = db
-      .prepare("SELECT balance FROM users WHERE id = ?")
-      .get(userId) as { balance: number };
+    closeHold(db, holdId, "settled", key, now);
+    const balance = balanceOf(db, userId);
+    // The hold was found for this user, and the database refuses a hold
+    // without its user: a missing user here is damage, and must be loud.
+    if (balance === null)
+      throw new Error(`User ${userId} has a hold but does not exist`);
     // The spend line carries the settle's key and the hold's note. The balance
     // is enough by rule one: what is held could not be spent meanwhile.
     const balanceAfter = writeLine(db, {
@@ -160,7 +158,7 @@ export function release(
     }
     if (held.state !== "open") return { status: "closed", state: held.state };
 
-    close(db, holdId, "released", key, now);
+    closeHold(db, holdId, "released", key, now);
 
     return { ...done, replayed: false };
   });
@@ -175,13 +173,9 @@ function openHold(
   userId: number,
   holdId: number,
   key: string,
-): { used: ReturnType<typeof findKey>; held: HeldRow } | HoldOutcome {
+): { used: Used | null; held: HeldRow } | HoldOutcome {
   const used = findKey(db, userId, key);
-  const held = db
-    .prepare(
-      "SELECT amount, state, note FROM holds WHERE id = ? AND user_id = ?",
-    )
-    .get(holdId, userId) as HeldRow | undefined;
+  const held = findHold(db, userId, holdId);
 
   if (!held) {
     // A key that already did something else is the caller's first mistake.
@@ -190,16 +184,4 @@ function openHold(
       : { status: "invalid", reason: "hold" };
   }
   return { used, held };
-}
-
-function close(
-  db: Db,
-  holdId: number,
-  state: "settled" | "released",
-  key: string,
-  now: Date,
-) {
-  db.prepare(
-    "UPDATE holds SET state = ?, closing_key = ?, closed_at = ? WHERE id = ?",
-  ).run(state, key, now.toISOString(), holdId);
 }
