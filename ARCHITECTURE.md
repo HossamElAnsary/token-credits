@@ -8,18 +8,12 @@ One app, four layers, one folder each. An import points down, never up.
 
 ```mermaid
 flowchart TB
-  subgraph L1["1. Screens — app/routes, app/components, app/ui"]
-    R["A route: loader, action, component"]
-  end
-  subgraph L2["2. Request handling — app/server"]
-    Q["requests.server: from the form to the rule it names"]
-  end
-  subgraph L3["3. The rules — app/tokens (no SQL)"]
-    T["grant, spend, hold, settle, release, the check"]
-  end
-  subgraph L4["4. The data — app/database (all SQL)"]
-    W["writes: the steps of one write"]
-    D["reads: the pages a screen shows"]
+  R["<b>1. Screens</b><br/>app/routes, app/components, app/ui<br/>a route: loader, action, component"]
+  Q["<b>2. Request handling</b><br/>app/server<br/>from the form to the rule it names"]
+  T["<b>3. The rules</b> (no SQL)<br/>app/tokens<br/>grant, spend, hold, settle, release, the check"]
+  subgraph L4["4. The data (all SQL): app/database"]
+    W["writes: the steps<br/>of one write"]
+    D["reads: the pages<br/>a screen shows"]
     S[("The SQLite file")]
   end
   R -- "a write" --> Q
@@ -54,24 +48,24 @@ Tests sit beside the file they test.
 ```mermaid
 sequenceDiagram
   participant B as Browser
-  participant A as routes/user.tsx, the action
-  participant Q as server/requests.server
-  participant T as tokens/rules, spend
-  participant W as database/writes
-  participant O as Every other open page
-  B->>A: the form with kind, amount and key
-  A->>A: secondsToWait, is this address under the limit
+  participant A as routes/user.tsx<br/>the action
+  participant Q as server/<br/>requests.server
+  participant T as tokens/rules<br/>spend
+  participant W as database/<br/>writes
+  participant O as Every other<br/>open page
+  B->>A: the form: kind,<br/>amount and key
+  A->>A: secondsToWait: is this<br/>address under the limit
   A->>Q: runRequest
   Q->>T: spend
-  T->>W: inOneWrite, one write transaction opens
-  W-->>T: findKey, was this key used before
+  T->>W: inOneWrite: one write<br/>transaction opens
+  W-->>T: findKey: was this<br/>key used before
   W-->>T: balanceOf and heldOf
-  Note over T: Rule one. The amount is at most the balance minus what is held, or the spend is refused.
-  T->>W: writeLine, the history line and the new balance together
-  T-->>A: the outcome, done or refused or invalid or busy
+  Note over T: Rule one: the amount is at most<br/>the balance minus what is held,<br/>or the spend is refused
+  T->>W: writeLine: the history line<br/>and the new balance together
+  T-->>A: the outcome: done, refused, invalid or busy
   A->>O: announce, only when something was written
-  A-->>B: the outcome with its HTTP status
-  O->>O: read their data again
+  A-->>B: the outcome with<br/>its HTTP status
+  O->>O: read their<br/>data again
 ```
 
 The whole of "was this key used, is there enough, write" happens inside one write transaction, and SQLite lets one be open at a time. That is what holds both rules when two requests arrive together. The rule decides the order of the steps; `database/writes.ts` holds the steps.
