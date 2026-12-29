@@ -1,4 +1,4 @@
-// Reading: balances, histories, and one page of a table.
+// Reading: balances, histories, open holds, and one page of a table.
 // Nothing in this file changes the database.
 
 import type { Db } from "./db";
@@ -37,10 +37,20 @@ export type UserRow = {
   last: { kind: Kind; amount: number; createdAt: string } | null;
 };
 
+/** One open hold as a screen shows it. Its key is left out on purpose. */
+export type OpenHold = {
+  id: number;
+  amount: number;
+  note: string | null;
+  createdAt: string;
+};
+
 export type UserDetails = {
   id: number;
   name: string;
   balance: number;
+  /** The tokens set aside by open holds. Free to spend or hold: the balance minus this. */
+  held: number;
   /** "User 4 of 5": the place among the users, and how many there are. */
   position: number;
   count: number;
@@ -114,6 +124,8 @@ export function getUser(db: Db, id: number): UserDetails | null {
   const user = db
     .prepare(
       `SELECT u.id, u.name, u.balance,
+              (SELECT coalesce(sum(amount), 0) FROM holds
+                WHERE user_id = u.id AND state = 'open') AS held,
               (SELECT count(*) FROM users WHERE id <= u.id) AS position,
               (SELECT count(*) FROM users) AS count
          FROM users u
@@ -161,6 +173,35 @@ export function listTransactions(
             LIMIT ? OFFSET ?`,
         )
         .all(...filter, PAGE_SIZE, offset) as Line[],
+  );
+}
+
+/** One user's open holds, newest first. */
+export function listOpenHolds(
+  db: Db,
+  options: { userId: number; page: number },
+): Page<OpenHold> {
+  const { userId } = options;
+
+  return onePage(
+    db,
+    options.page,
+    () =>
+      count(
+        db,
+        "SELECT count(*) AS total FROM holds WHERE user_id = ? AND state = 'open'",
+        [userId],
+      ),
+    (offset) =>
+      db
+        .prepare(
+          `SELECT id, amount, note, created_at AS createdAt
+             FROM holds
+            WHERE user_id = ? AND state = 'open'
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?`,
+        )
+        .all(userId, PAGE_SIZE, offset) as OpenHold[],
   );
 }
 

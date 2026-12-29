@@ -94,6 +94,7 @@ test("one user: the balance and the place among the users", () => {
     id: 4,
     name: "Youssef",
     balance: 250,
+    held: 0,
     position: 4,
     count: 5,
   });

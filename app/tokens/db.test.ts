@@ -1,9 +1,11 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import { expect, test } from "vitest";
 
 import { open } from "./db";
+import { hold } from "./holds";
 import { grant } from "./rules";
 import { seedUsers } from "./seed";
 
@@ -156,6 +158,43 @@ test("the database refuses reopening a closed hold, and changing a hold's amount
   expect(() =>
     db.prepare("UPDATE holds SET state = 'open', closing_key = NULL").run(),
   ).toThrow(/closed once/);
+});
+
+test("a database file made before holds existed gets the holds table when it is opened", () => {
+  const folder = mkdtempSync(join(tmpdir(), "tokens-"));
+  const file = join(folder, "tokens.db");
+  // The two tables as they were, with one user who has 100 tokens.
+  const old = new Database(file);
+  old.exec(
+    `CREATE TABLE users (
+       id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+       balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0)
+     ) STRICT;
+     CREATE TABLE transactions (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       user_id INTEGER NOT NULL REFERENCES users (id),
+       kind TEXT NOT NULL CHECK (kind IN ('grant', 'spend')),
+       amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 1000000),
+       balance_after INTEGER NOT NULL CHECK (balance_after >= 0),
+       idempotency_key TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL,
+       UNIQUE (user_id, idempotency_key)
+     ) STRICT;
+     INSERT INTO users (id, name, balance) VALUES (1, 'Sara', 100);
+     INSERT INTO transactions (user_id, kind, amount, balance_after, idempotency_key, created_at)
+     VALUES (1, 'grant', 100, 100, 'line-0001', '2026-12-28T10:00:00.000Z');`,
+  );
+  old.close();
+
+  const db = open(file);
+
+  expect(
+    hold(db, { userId: 1, amount: 60, key: "hold-0001", note: null }),
+  ).toMatchObject({ status: "done" });
+  expect(
+    hold(db, { userId: 1, amount: 41, key: "hold-0002", note: null }),
+  ).toMatchObject({ status: "refused", held: 60 });
+  db.close();
+  rmSync(folder, { recursive: true });
 });
 
 test("the database refuses deleting a hold, and replacing one", () => {

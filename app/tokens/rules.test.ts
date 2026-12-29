@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { type Db, open } from "./db";
-import { grant, spend } from "./rules";
+import { grant, spend, writeLine } from "./rules";
 import { seedUsers } from "./seed";
 
 const SARA = 1;
@@ -114,7 +114,12 @@ describe("rule one: a user can never spend more than they have", () => {
 
     const answer = spend(db, { userId: SARA, amount: 71, key: K2, note: null });
 
-    expect(answer).toEqual({ status: "refused", balance: 70, amount: 71 });
+    expect(answer).toEqual({
+      status: "refused",
+      balance: 70,
+      held: 0,
+      amount: 71,
+    });
     expect(stateOf(SARA).balance).toBe(70);
     expect(stateOf(SARA).lines).toHaveLength(1);
   });
@@ -131,7 +136,12 @@ describe("rule one: a user can never spend more than they have", () => {
   test("a user with no tokens cannot spend", () => {
     const answer = spend(db, { userId: SARA, amount: 1, key: K1, note: null });
 
-    expect(answer).toEqual({ status: "refused", balance: 0, amount: 1 });
+    expect(answer).toEqual({
+      status: "refused",
+      balance: 0,
+      held: 0,
+      amount: 1,
+    });
     expect(stateOf(SARA).lines).toHaveLength(0);
   });
 });
@@ -220,7 +230,12 @@ describe("rule two: the same spend is never charged twice", () => {
     });
     const third = spend(db, { userId: SARA, amount: 80, key: K2, note: null });
 
-    expect(refused).toEqual({ status: "refused", balance: 70, amount: 80 });
+    expect(refused).toEqual({
+      status: "refused",
+      balance: 70,
+      held: 0,
+      amount: 80,
+    });
     expect(charged).toEqual({
       status: "done",
       kind: "spend",
@@ -380,7 +395,13 @@ describe("two spends at the same moment", () => {
 
     expect(whileWaiting).toEqual({ status: "busy" }); // it waited its 50 ms and wrote nothing
     expect(fifty).toMatchObject({ status: "done", balanceAfter: 20 });
-    expect(forty).toEqual({ status: "refused", balance: 20, amount: 40 }); // it read 20, not 70
+    // It read 20, not 70.
+    expect(forty).toEqual({
+      status: "refused",
+      balance: 20,
+      held: 0,
+      amount: 40,
+    });
     const lines = first
       .prepare(
         "SELECT kind, amount, balance_after FROM transactions ORDER BY id",
@@ -394,5 +415,22 @@ describe("two spends at the same moment", () => {
     first.close();
     second.close();
     rmSync(folder, { recursive: true });
+  });
+});
+
+describe("the one place a balance changes", () => {
+  test("writeLine refuses to run outside a write transaction", () => {
+    const line = {
+      userId: SARA,
+      kind: "grant" as const,
+      amount: 10,
+      balance: 0,
+      key: K1,
+      note: null,
+      now: new Date(),
+    };
+
+    expect(() => writeLine(db, line)).toThrow(/inside one write/);
+    expect(stateOf(SARA)).toEqual({ balance: 0, lines: [] });
   });
 });

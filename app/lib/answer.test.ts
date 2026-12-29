@@ -60,7 +60,9 @@ test("every outcome has its HTTP status", () => {
       replayed: false,
     }),
   ).toBe(200);
-  expect(statusOf({ status: "refused", balance: 20, amount: 30 })).toBe(409);
+  expect(
+    statusOf({ status: "refused", balance: 20, held: 0, amount: 30 }),
+  ).toBe(409);
   expect(statusOf({ status: "invalid", reason: "amount" })).toBe(400);
   expect(statusOf({ status: "invalid", reason: "key" })).toBe(400);
   expect(statusOf({ status: "invalid", reason: "note" })).toBe(400);
@@ -103,7 +105,7 @@ test("the message for each answer uses the design's words", () => {
     text: "Granted 1,000,000 to Sara. Balance 1,000,070.",
   });
   expect(
-    messageFor({ status: "refused", balance: 20, amount: 30 }, "Sara"),
+    messageFor({ status: "refused", balance: 20, held: 0, amount: 30 }, "Sara"),
   ).toEqual({
     tone: "refused",
     tag: "Refused",
@@ -145,9 +147,9 @@ test("only the browser's own 'no answer' counts as no answer", () => {
   expect(isNoAnswer({ status: "no_answer" })).toBe(true);
   // What the server can say, and what the framework passes when there was no action at all.
   expect(isNoAnswer({ status: "busy" })).toBe(false);
-  expect(isNoAnswer({ status: "refused", balance: 20, amount: 30 })).toBe(
-    false,
-  );
+  expect(
+    isNoAnswer({ status: "refused", balance: 20, held: 0, amount: 30 }),
+  ).toBe(false);
   expect(isNoAnswer(undefined)).toBe(false);
   expect(isNoAnswer(null)).toBe(false);
   expect(isNoAnswer("no_answer")).toBe(false);

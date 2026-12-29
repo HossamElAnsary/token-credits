@@ -17,7 +17,7 @@ const DONE: Answer = {
   balanceAfter: 40,
   replayed: false,
 };
-const REFUSED: Answer = { status: "refused", balance: 5, amount: 30 };
+const REFUSED: Answer = { status: "refused", balance: 5, held: 0, amount: 30 };
 
 test("a grant adds and a spend takes away", () => {
   expect(balanceAfter(70, "grant", 30)).toBe(100);
