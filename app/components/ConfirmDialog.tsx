@@ -40,7 +40,8 @@ type Props = {
 
 /**
  * "Spend 30 tokens from Sara?" with the balance before and after; for a hold,
- * the free tokens before and after. Nothing is sent until Confirm. It is the
+ * the free tokens before and after. Nothing is sent until Confirm, and Confirm
+ * is off while the page can see there are not enough tokens. It is the
  * browser's own <dialog>, opened with showModal(): the browser keeps the
  * keyboard inside it, closes it on Esc, and puts the focus on its first
  * button, which is Cancel.
@@ -54,8 +55,11 @@ export function ConfirmDialog({ ref, ask, user, onConfirm }: Props) {
   // change the balance.
   const now = kind === "hold" ? free : user.balance;
   const after = kind === "grant" ? now + amount : now - amount;
-  // The server decides, with what it reads at that moment. This is only what
-  // the page can already see: a spend or a hold may use the free tokens.
+  // A spend or a hold may use the free tokens. When the page can already see
+  // there are not enough, Confirm is off and the dialog says why. The numbers
+  // are the page's latest, so a grant made elsewhere turns Confirm on again.
+  // This saves a request that cannot succeed; it is not the rule. The server
+  // still decides, with what it reads at that moment.
   const notEnough = kind !== "grant" && amount > free;
 
   return (
@@ -105,12 +109,12 @@ export function ConfirmDialog({ ref, ask, user, onConfirm }: Props) {
               {user.held === 0
                 ? tokens(user.balance)
                 : `${tokens(free)} free tokens`}
-              . The server will refuse this {kind}.
+              . This {kind} cannot be confirmed.
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <QuietButton type="submit">Cancel</QuietButton>
-            <MainButton type="button" onClick={onConfirm}>
+            <MainButton type="button" disabled={notEnough} onClick={onConfirm}>
               Confirm {kind}
             </MainButton>
           </div>
