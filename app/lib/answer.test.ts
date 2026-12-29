@@ -162,3 +162,96 @@ test("too many requests from one address: nothing was written, try again in a mi
     text: "Too many requests from this address. Nothing was written. Try again in a minute.",
   });
 });
+
+// Holds: the same three things for hold, settle and release.
+
+test("the answers about holds have their statuses", () => {
+  expect(
+    statusOf({
+      status: "done",
+      kind: "hold",
+      holdId: 1,
+      amount: 60,
+      replayed: false,
+    }),
+  ).toBe(200);
+  expect(
+    statusOf({
+      status: "refused",
+      kind: "hold",
+      balance: 100,
+      held: 60,
+      amount: 41,
+    }),
+  ).toBe(409);
+  // Someone else settled or released it first: the request is fine, the hold is not.
+  expect(statusOf({ status: "closed", state: "settled" })).toBe(409);
+  expect(statusOf({ status: "invalid", reason: "hold" })).toBe(404);
+  expect(statusOf({ status: "invalid", reason: "over" })).toBe(400);
+});
+
+test("a hold, a settle and a release that were done say what they did", () => {
+  const text = (answer: Parameters<typeof messageFor>[0]) =>
+    messageFor(answer, "Sara");
+  const done = { status: "done", holdId: 1, replayed: false } as const;
+
+  expect(text({ ...done, kind: "hold", amount: 60 })).toEqual({
+    tone: "done",
+    tag: "Done",
+    text: "Held 60 for Sara.",
+  });
+  expect(
+    text({
+      ...done,
+      kind: "settle",
+      amount: 45,
+      givenBack: 15,
+      balanceAfter: 55,
+    }).text,
+  ).toBe("Charged 45 of the hold of 60 from Sara, 15 given back. Balance 55.");
+  expect(
+    text({
+      ...done,
+      kind: "settle",
+      amount: 1_000,
+      givenBack: 0,
+      balanceAfter: 40,
+    }).text,
+  ).toBe("Charged the hold of 1,000 from Sara. Balance 40.");
+  expect(text({ ...done, kind: "release", amount: 60 }).text).toBe(
+    "Released the hold of 60 for Sara.",
+  );
+});
+
+test("a refusal says how many tokens are free when some are held", () => {
+  const refused = { status: "refused", balance: 100, amount: 41 } as const;
+
+  expect(messageFor({ ...refused, held: 60 }, "Sara").text).toBe(
+    "Sara has 40 free tokens (60 of 100 are held) and the spend asks for 41. Nothing was taken.",
+  );
+  expect(messageFor({ ...refused, held: 60, kind: "hold" }, "Sara")).toEqual({
+    tone: "refused",
+    tag: "Refused",
+    text: "Sara has 40 free tokens (60 of 100 are held) and the hold asks for 41. Nothing was held.",
+  });
+  expect(
+    messageFor({ ...refused, held: 0, kind: "hold", amount: 150 }, "Sara").text,
+  ).toBe("Sara has 100 and the hold asks for 150. Nothing was held.");
+});
+
+test("a hold that someone else closed first, and a request about holds made by hand", () => {
+  expect(messageFor({ status: "closed", state: "settled" }, "Sara")).toEqual({
+    tone: "refused",
+    tag: "Refused",
+    text: "This hold was already settled. Nothing was done.",
+  });
+  expect(messageFor({ status: "closed", state: "released" }, "Sara").text).toBe(
+    "This hold was already released. Nothing was done.",
+  );
+  expect(messageFor({ status: "invalid", reason: "hold" }, "Sara").text).toBe(
+    "There is no such hold. Nothing was written.",
+  );
+  expect(messageFor({ status: "invalid", reason: "over" }, "Sara").text).toBe(
+    "A hold is settled for at most its amount. Nothing was written.",
+  );
+});

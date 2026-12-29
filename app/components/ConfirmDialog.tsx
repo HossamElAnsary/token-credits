@@ -1,19 +1,19 @@
 import type { ReactNode, Ref } from "react";
 
 import { signed, tokens } from "~/lib/format";
-import { balanceAfter } from "~/lib/optimistic";
 
 import { MainButton, QuietButton } from "./Button";
 import { NUMBER } from "./Table";
 import type { Ask } from "./TokenForm";
 
-// The words of each confirmation, from the design.
+// The words of each confirmation, from the design; the hold's follow them.
 const WORDS = {
   spend: { label: "Confirm the spend", row: "This spend", note: "What for" },
   grant: { label: "Confirm the grant", row: "This grant", note: "Reason" },
+  hold: { label: "Confirm the hold", row: "This hold", note: "What for" },
 };
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+export function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div className="flex justify-between gap-4">
       <span className="text-stone">{name}</span>
@@ -22,53 +22,72 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+/** The look every confirmation shares: the browser's own <dialog>, opened with showModal(). */
+export const DIALOG =
+  "mx-auto mt-[180px] w-[calc(100%-48px)] max-w-[440px] rounded-dialog border border-line bg-surface p-7 text-ink backdrop:bg-ink/45";
+export const DIALOG_TITLE =
+  "text-2xl leading-[1.2] font-medium tracking-[-0.6px]";
+
 type Props = {
   /** The page opens and closes the dialog through this. */
   ref: Ref<HTMLDialogElement>;
   /** What is about to be sent; null before anything was asked. */
   ask: Ask | null;
-  user: { name: string; balance: number };
+  user: { name: string; balance: number; held: number };
   /** The page closes the dialog and sends the request. */
   onConfirm: () => void;
 };
 
 /**
- * "Spend 30 tokens from Sara?" with the balance before and after. Nothing is
- * sent until Confirm. It is the browser's own <dialog>, opened with
- * showModal(): the browser keeps the keyboard inside it, closes it on Esc,
- * and puts the focus on its first button, which is Cancel.
+ * "Spend 30 tokens from Sara?" with the balance before and after; for a hold,
+ * the free tokens before and after. Nothing is sent until Confirm. It is the
+ * browser's own <dialog>, opened with showModal(): the browser keeps the
+ * keyboard inside it, closes it on Esc, and puts the focus on its first
+ * button, which is Cancel.
  */
 export function ConfirmDialog({ ref, ask, user, onConfirm }: Props) {
-  const words = ask ? WORDS[ask.kind] : WORDS.spend;
-  // The server decides, with the balance it reads at that moment. This is
-  // only what the page can already see.
-  const after = ask ? balanceAfter(user.balance, ask.kind, ask.amount) : null;
-  const notEnough = ask !== null && after === null;
+  const kind = ask?.kind ?? "spend";
+  const words = WORDS[kind];
+  const amount = ask?.amount ?? 0;
+  const free = user.balance - user.held;
+  // A hold changes the free tokens and leaves the balance; the other two
+  // change the balance.
+  const now = kind === "hold" ? free : user.balance;
+  const after = kind === "grant" ? now + amount : now - amount;
+  // The server decides, with what it reads at that moment. This is only what
+  // the page can already see: a spend or a hold may use the free tokens.
+  const notEnough = kind !== "grant" && amount > free;
 
   return (
-    <dialog
-      ref={ref}
-      aria-label={words.label}
-      className="mx-auto mt-[180px] w-[calc(100%-48px)] max-w-[440px] rounded-dialog border border-line bg-surface p-7 text-ink backdrop:bg-ink/45"
-    >
+    <dialog ref={ref} aria-label={words.label} className={DIALOG}>
       {ask && (
         // method="dialog": the Cancel button closes the dialog by itself.
         <form method="dialog" className="flex flex-col gap-5">
-          <h2 className="text-2xl leading-[1.2] font-medium tracking-[-0.6px]">
-            {ask.kind === "spend"
-              ? `Spend ${tokens(ask.amount)} tokens from ${user.name}?`
-              : `Grant ${tokens(ask.amount)} tokens to ${user.name}?`}
+          <h2 className={DIALOG_TITLE}>
+            {kind === "spend" && `Spend ${tokens(amount)} tokens from `}
+            {kind === "grant" && `Grant ${tokens(amount)} tokens to `}
+            {kind === "hold" && `Hold ${tokens(amount)} tokens for `}
+            {user.name}?
           </h2>
           <div className="flex flex-col gap-2.5 text-sm">
-            <Row name="Balance now">
-              <span className={NUMBER}>{tokens(user.balance)}</span>
+            <Row name={kind === "hold" ? "Free now" : "Balance now"}>
+              <span className={NUMBER}>{tokens(now)}</span>
             </Row>
+            {kind === "spend" && user.held > 0 && (
+              <Row name="Held">
+                <span className={NUMBER}>{tokens(user.held)}</span>
+              </Row>
+            )}
             <Row name={words.row}>
-              <span className={NUMBER}>{signed(ask.kind, ask.amount)}</span>
+              <span className={NUMBER}>
+                {signed(kind === "grant" ? "grant" : "spend", amount)}
+              </span>
             </Row>
             <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2.5">
-              <span className="font-semibold">Balance after</span>
-              {after === null ? (
+              <span className="font-semibold">
+                {kind === "hold" ? "Free after" : "Balance after"}
+              </span>
+              {notEnough ? (
                 <span className="text-refused">not enough tokens</span>
               ) : (
                 <span className={`${NUMBER} text-xl`}>{tokens(after)}</span>
@@ -82,14 +101,17 @@ export function ConfirmDialog({ ref, ask, user, onConfirm }: Props) {
           </div>
           {notEnough && (
             <p className="text-hint text-refused">
-              {user.name} has {tokens(user.balance)}. The server will refuse
-              this spend.
+              {user.name} has{" "}
+              {user.held === 0
+                ? tokens(user.balance)
+                : `${tokens(free)} free tokens`}
+              . The server will refuse this {kind}.
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-3">
             <QuietButton type="submit">Cancel</QuietButton>
             <MainButton type="button" onClick={onConfirm}>
-              {ask.kind === "spend" ? "Confirm spend" : "Confirm grant"}
+              Confirm {kind}
             </MainButton>
           </div>
         </form>

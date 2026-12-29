@@ -6,11 +6,13 @@ import {
   useFetcher,
 } from "react-router";
 
+import { AnswerMessage } from "~/components/AnswerMessage";
 import { Arrow } from "~/components/Arrow";
 import { BalanceBox } from "~/components/BalanceBox";
+import { type CloseAsk, CloseHoldDialog } from "~/components/CloseHoldDialog";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { HistoryTable } from "~/components/HistoryTable";
-import { Message } from "~/components/Message";
+import { HoldsPanel } from "~/components/HoldsPanel";
 import { Pager } from "~/components/Pager";
 import { Panel } from "~/components/Panel";
 import { type Ask, TokenForm } from "~/components/TokenForm";
@@ -20,16 +22,21 @@ import {
   ANSWER_WAIT_MS,
   type Limited,
   isNoAnswer,
-  messageFor,
   orNoAnswer,
   statusOf,
 } from "~/lib/answer";
 import { tokens } from "~/lib/format";
+import { type Intent, fieldsOf } from "~/lib/intent";
 import { expectedBalance } from "~/lib/optimistic";
 import { secondsToWait } from "~/rate-limit.server";
-import { cleanNote, parseAmount } from "~/tokens/checks";
-import { getUser, listTransactions, parseId, parsePage } from "~/tokens/read";
-import { type Outcome, grant, spend } from "~/tokens/rules";
+import { runRequest } from "~/requests.server";
+import {
+  getUser,
+  listOpenHolds,
+  listTransactions,
+  parseId,
+  parsePage,
+} from "~/tokens/read";
 
 import type { Route } from "./+types/user";
 
@@ -44,14 +51,19 @@ export function loader({ params, url }: Route.LoaderArgs) {
       userId: user.id,
       page: parsePage(url.searchParams.get("page")),
     }),
+    holds: listOpenHolds(db, {
+      userId: user.id,
+      page: parsePage(url.searchParams.get("held")),
+    }),
   };
 }
 
-// The server's side of a grant or a spend. It reads the form, hands it to the
-// token rules and reports what they decided. It decides nothing itself.
+// The server's side of a grant, a spend, a hold, and the settle or release of
+// a hold. It hands the form to the token rules and reports what they decided.
+// It decides nothing itself.
 export async function action({ params, request }: Route.ActionArgs) {
-  // On the hosted demo: too many grants and spends from one address are
-  // turned away here, before anything is read or written.
+  // On the hosted demo: too many requests from one address are turned away
+  // here, before anything is read or written.
   const wait = secondsToWait(request);
   if (wait > 0) {
     const limited: Limited = { status: "limited" };
@@ -61,24 +73,12 @@ export async function action({ params, request }: Route.ActionArgs) {
     });
   }
 
-  const form = await request.formData();
-  const kind = form.get("kind");
-  if (kind !== "grant" && kind !== "spend") {
-    throw data("A request is a grant or a spend", { status: 400 });
-  }
-
-  const userId = parseId(params.userId);
-  const key = form.get("key");
-  const outcome: Outcome =
-    userId === null
-      ? { status: "invalid", reason: "user" }
-      : (kind === "grant" ? grant : spend)(db, {
-          userId,
-          // Not a whole number: NaN, which the rules refuse as a bad amount.
-          amount: parseAmount(String(form.get("amount"))) ?? NaN,
-          key: typeof key === "string" ? key : null,
-          note: cleanNote(form.get("note")),
-        });
+  const outcome = runRequest(
+    db,
+    parseId(params.userId),
+    await request.formData(),
+  );
+  if (!outcome) throw data("Not a request this page sends", { status: 400 });
 
   // Something was written: every open page, in any browser, is told to read
   // again. A second attempt with the same key wrote nothing new.
@@ -118,49 +118,64 @@ export function shouldRevalidate({
   return !isNoAnswer(actionResult);
 }
 
-/** One thing the admin decided to do. The key names it, however often it is sent. */
-type Intent = Ask & { key: string };
-
 export default function UserRoute({ loaderData }: Route.ComponentProps) {
   // The key ties everything the page remembers (the last answer, the request
   // waiting for one) to this user: opening another user starts empty.
   return <UserPage key={loaderData.user.id} {...loaderData} />;
 }
 
-function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
+function UserPage({
+  user,
+  history,
+  holds,
+}: Route.ComponentProps["loaderData"]) {
   const fetcher = useFetcher<typeof clientAction>();
-  // What the admin last asked for, with its key. The confirmation shows it,
-  // Confirm sends it, and "Try again" sends it again, unchanged.
+  // What the admin last asked for, with its key. The confirmation shows it.
   const [intent, setIntent] = useState<Intent | null>(null);
+  // What Confirm sent, and the balance at that moment. "Try again" sends the
+  // same fields again, unchanged.
+  const [sent, setSent] = useState<{
+    fields: Record<string, string>;
+    from: number;
+  } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const spendForm = useRef<HTMLFormElement>(null);
-  const grantForm = useRef<HTMLFormElement>(null);
-
+  const closeDialog = useRef<HTMLDialogElement>(null);
+  const forms = {
+    spend: useRef<HTMLFormElement>(null),
+    grant: useRef<HTMLFormElement>(null),
+    hold: useRef<HTMLFormElement>(null),
+  };
   const messageBox = useRef<HTMLDivElement>(null);
 
+  const closing =
+    intent && (intent.kind === "settle" || intent.kind === "release")
+      ? intent
+      : null;
+  const asking =
+    intent && intent.kind !== "settle" && intent.kind !== "release"
+      ? intent
+      : null;
   const sending = fetcher.state !== "idle";
   const answer = fetcher.data;
-  const message = answer ? messageFor(answer, user.name) : null;
   // One request at a time. While one is on its way, or ended in "no answer",
   // nothing new can be asked: the only way on is "Try again", which sends the
   // same key. Otherwise the admin could ask for the same spend a second time,
   // get a second key, and be charged twice if the first one had gone through.
   const waiting = sending || isNoAnswer(answer);
-  // Optimistic UI: while the request is on its way the page already shows the
-  // balance it expects, in grey. The server's answer replaces it: its own
-  // number after "done", the old number after anything else.
+  // Optimistic UI: while a grant or a spend is on its way the page already
+  // shows the balance it expects, in grey. The server's answer replaces it:
+  // its own number after "done", the old number after anything else.
   //
   // The guess starts from the balance at Confirm, not from the one on the page
   // now: after a lost answer the page may have read again (live updates) and
   // already hold this spend, and "Try again" must not take it off twice.
-  const [sentFrom, setSentFrom] = useState(user.balance);
-  const expected = expectedBalance(sentFrom, {
+  const expected = expectedBalance(sent?.from ?? user.balance, {
     state: fetcher.state,
     sent: fetcher.formData,
     answer,
   });
 
-  function ask(next: Ask) {
+  function ask(next: Ask | CloseAsk) {
     if (waiting) return;
     // The key is made here, once, when the admin decides. A double click, a
     // lost answer and "Try again" all send this same key, and the server
@@ -168,69 +183,52 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
     setIntent({ ...next, key: crypto.randomUUID() });
   }
 
-  function send(intent: Intent) {
-    void fetcher.submit(
-      {
-        kind: intent.kind,
-        amount: String(intent.amount),
-        note: intent.note ?? "",
-        key: intent.key,
-      },
-      { method: "post" },
-    );
-  }
-
   // Open the confirmation once its words are on the page, so the browser
   // finds the Cancel button to put the focus on.
   useEffect(() => {
-    if (intent) dialog.current?.showModal();
+    if (!intent) return;
+    const isClose = intent.kind === "settle" || intent.kind === "release";
+    (isClose ? closeDialog : dialog).current?.showModal();
   }, [intent]);
 
   // Confirm: the confirmation closes at once, so the balance behind it can be
   // seen changing, and the request goes out. Once: a second click finds the
   // request already on its way.
-  function confirm() {
+  function confirm(charge?: number) {
     if (!intent || sending) return;
     dialog.current?.close();
-    setSentFrom(user.balance);
-    send(intent);
+    closeDialog.current?.close();
+    const fields = fieldsOf(intent, charge);
+    setSent({ fields, from: user.balance });
+    void fetcher.submit(fields, { method: "post" });
   }
 
   // An answer came (or the wait ended): empty the form whose work is done.
   // After a refusal the fields stay, to be corrected.
+  const { spend, grant, hold } = forms;
   useEffect(() => {
     if (!answer) return;
     if (answer.status === "done") {
-      (answer.kind === "spend" ? spendForm : grantForm).current?.reset();
+      const form = { spend, grant, hold, settle: null, release: null };
+      form[answer.kind]?.current?.reset();
     }
     // The message is at the top of the page and the forms are further down:
     // bring it into view, or the answer is given where nobody is looking.
     messageBox.current?.scrollIntoView({ block: "nearest" });
-  }, [answer]);
+  }, [answer, spend, grant, hold]);
 
   return (
     <>
-      {message && (
-        <Message
+      {answer && (
+        <AnswerMessage
           ref={messageBox}
-          tone={message.tone}
-          tag={message.tag}
-          action={
-            isNoAnswer(answer) &&
-            intent && (
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => send(intent)}
-                className="h-11 cursor-pointer rounded-full bg-amber px-4.5 text-sm font-semibold text-ink disabled:cursor-default disabled:opacity-55"
-              >
-                {sending ? "Sending…" : "Try again"}
-              </button>
-            )
+          answer={answer}
+          userName={user.name}
+          onRetry={() =>
+            sent && void fetcher.submit(sent.fields, { method: "post" })
           }
-        >
-          {message.text}
-        </Message>
+          sending={sending}
+        />
       )}
 
       <Link
@@ -251,22 +249,28 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
           note fit without scrolling; one under the other in a narrow window. */}
       <div className="grid items-start gap-6 min-[860px]:grid-cols-[2fr_3fr]">
         <div className="flex min-w-0 flex-col gap-6">
-          <BalanceBox balance={user.balance} expected={expected} />
-          <TokenForm
-            kind="spend"
-            onAsk={ask}
-            waiting={waiting}
-            ref={spendForm}
+          <BalanceBox
+            balance={user.balance}
+            held={user.held}
+            expected={expected}
           />
+          <TokenForm kind="spend" onAsk={ask} waiting={waiting} ref={spend} />
           <TokenForm
             kind="grant"
             example="Welcome bonus"
             onAsk={ask}
             waiting={waiting}
-            ref={grantForm}
+            ref={grant}
           />
+          <TokenForm kind="hold" onAsk={ask} waiting={waiting} ref={hold} />
         </div>
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-6">
+          <HoldsPanel
+            holds={holds}
+            userName={user.name}
+            onAsk={ask}
+            waiting={waiting}
+          />
           <Panel>
             <h2 className="text-xl font-medium tracking-[-0.4px]">History</h2>
             <p className="text-sm text-stone">
@@ -285,8 +289,16 @@ function UserPage({ user, history }: Route.ComponentProps["loaderData"]) {
 
       <ConfirmDialog
         ref={dialog}
-        ask={intent}
+        ask={asking}
         user={user}
+        onConfirm={() => confirm()}
+      />
+      {/* A new element for every opening, so the amount typed last time is gone. */}
+      <CloseHoldDialog
+        key={closing?.key}
+        ref={closeDialog}
+        ask={closing}
+        userName={user.name}
         onConfirm={confirm}
       />
     </>

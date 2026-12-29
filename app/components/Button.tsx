@@ -22,6 +22,18 @@ export function MainButton({ children, ...rest }: Props) {
   );
 }
 
+/** A button inside a table row: the outline, smaller. */
+export function RowButton({ children, ...rest }: Props) {
+  return (
+    <button
+      {...rest}
+      className="inline-flex h-10 cursor-pointer items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink disabled:cursor-default disabled:opacity-55"
+    >
+      {children}
+    </button>
+  );
+}
+
 /** Every other button: an outline. */
 export function QuietButton({ children, ...rest }: Props) {
   return (

@@ -8,7 +8,11 @@ import { MainButton, QuietButton } from "./Button";
 import { Panel } from "./Panel";
 
 /** What the admin asked for, read from the form and already checked. */
-export type Ask = { kind: Kind; amount: number; note: string | null };
+export type Ask = {
+  kind: Kind | "hold";
+  amount: number;
+  note: string | null;
+};
 
 const FIELD =
   "h-12 w-full rounded-full border bg-paper px-4.5 text-control text-ink";
@@ -17,10 +21,11 @@ const FIELD =
 const WORDS = {
   spend: { title: "Spend tokens", note: "What for", button: "Spend" },
   grant: { title: "Grant tokens", note: "Reason", button: "Grant" },
+  hold: { title: "Hold tokens", note: "What for", button: "Hold" },
 };
 
 type Props = {
-  kind: Kind;
+  kind: Ask["kind"];
   /** An example of a note, shown while the field is empty. */
   example?: string;
   /** Called with a valid request. Nothing has been sent yet: the confirmation comes next. */
@@ -31,7 +36,7 @@ type Props = {
   ref: Ref<HTMLFormElement>;
 };
 
-/** The Amount and note fields with their button, for a spend or for a grant. */
+/** The Amount and note fields with their button, for a spend, a grant or a hold. */
 export function TokenForm({ kind, example, onAsk, waiting, ref }: Props) {
   const [badAmount, setBadAmount] = useState(false);
   const words = WORDS[kind];
