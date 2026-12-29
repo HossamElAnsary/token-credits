@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-A small full-stack app for managing users' token balances: grant, spend, hold, balance and history. What it is and how to run it: [`README.md`](README.md). Why it is built this way: [`NOTES.md`](NOTES.md). Read both before changing anything.
+A small full-stack app for managing users' token balances: grant, spend, hold, balance and history. What it is and how to run it: [`README.md`](README.md). How it is built, as a map: [`ARCHITECTURE.md`](ARCHITECTURE.md). Why it is built this way: [`NOTES.md`](NOTES.md). What it must do: [`docs/requirements.md`](docs/requirements.md). Read the first three before changing anything.
 
 ## Commands
 
@@ -30,21 +30,27 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 
 ## Where things live
 
+Four layers, one folder each, and an import points down only: the screens (`routes/`, `components/`, `ui/`) → `server/` → `tokens/` → `database/`. The picture, and the path of a spend, are in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 ```
-app/tokens/      the token rules: a plain module with no framework in it
+app/tokens/      the token rules, as decisions: plain functions, no framework, no SQL
   checks.ts      what a valid amount, key, note, id and page number are (pure; the
                  browser may import it)
   rules.ts       grant() and spend(), as decisions; the steps they take are in
                  database/writes.ts
   holds.ts       hold(), settle() and release(): tokens set aside now, charged later
   reconcile.ts   checkBalances(): do the kept balances match the history; reads only
-app/database/    the database's own files: plain too, no framework in it
+  types.ts       what the rules are asked and what they answer
+app/database/    the data: every SQL statement is here; plain too, no framework in it
   schema.sql     three tables and the database's own seven rules
   open.ts        open(): the connection and its settings
   writes.ts      the steps of one write: inOneWrite(), the key, the balance, the held
                  tokens, a hold; writeLine() is the only place a balance changes
   reads.ts       balances, histories, open holds, one page of a table
   seed.ts        the five users and their sample lines, written through the token rules
+                 (the one file here that imports from app/tokens/)
+  types.ts       the shapes of the data: a line, a page, a hold; the browser's code
+                 may import these types, and nothing else from this folder
 app/routes/      one file per screen: loader, action, component; check.ts has no screen,
                  it answers "Run the check"; changes.ts has none either, it is the line
                  (server-sent events) on which every open page hears "changed"
@@ -64,6 +70,7 @@ app/server/      between a screen and the rules; ".server" keeps a file out of t
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
 design/          the approved look, as plain HTML pages with every value inline
+docs/            requirements.md: what the app must do, and where each point is met
 Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one machine, one disk).
                  The demo's host is also listed in react-router.config.ts (allowedActionOrigins):
                  without it the framework refuses every grant and spend sent from a browser there
@@ -71,8 +78,8 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 
 ## Rules that must hold
 
-1. **`app/tokens/` and `app/database/` import nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
-2. **A balance changes only inside `writeLine()` in `app/database/writes.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
+1. **Imports point down: screens → `app/server/` → `app/tokens/` → `app/database/`.** `app/tokens/` and `app/database/` import nothing from `react-router`, `react` or a layer above them. A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
+2. **A balance changes only inside `writeLine()` in `app/database/writes.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). No SQL and no transaction outside `app/database/`, and only `app/tokens/` calls `database/writes.ts`: every write goes through a rule. Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
 3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.
 5. **Tests first for anything in `app/tokens/` and `app/database/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.
@@ -81,8 +88,8 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 ## Style
 
 - TypeScript, strict. No `any`; no type assertion that hides a real mismatch.
-- A file in `app/` is at most 300 lines, tests excepted. The linter checks it, and checks rule 1 above.
-- A helper or a component is extracted when the same thing appears a second time, not before. No abstraction with one user.
+- A file in `app/` is at most 300 lines, tests excepted. The linter checks it, and checks the layers of rules 1 and 2 above.
+- A helper or a component is extracted when the same thing appears a second time, not before. No abstraction with one user. The one exception: a SQL statement is a named function in `app/database/` even with one caller, because that is where SQL lives.
 - A long list of Tailwind classes lives inside a small component in `app/components/`, not repeated across screens.
 - Comments say why, in plain words. The owner must be able to explain every line.
 - Words on a screen are copied from `design/` exactly. Numbers are grouped (`1,000,000`) and a minus is `−` (U+2212).

@@ -1,4 +1,4 @@
-// The steps of one write, and the only SQL that changes anything.
+// The steps of one write: every SQL statement the rules run.
 //
 // The rules (tokens/rules.ts, tokens/holds.ts) decide; they call these steps
 // inside inOneWrite(), in their own order. writeLine() is the only place a

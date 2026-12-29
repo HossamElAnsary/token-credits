@@ -21,6 +21,17 @@ It is version 7, the version the task names, and not 8, which came out in June 2
 
 **The token rules know nothing about the framework.** They live in [`app/tokens/`](app/tokens/): plain functions that take a database connection and a request, and return an outcome. A route's action reads the form, calls `grant` or `spend`, and shows what came back. This is why the rules can be tested without starting a server, and it is the part to read first.
 
+### Four layers by folder, and all SQL in one of them
+
+The screens (`app/routes/`, `app/components/`, `app/ui/`), request handling (`app/server/`), the rules (`app/tokens/`) and the data (`app/database/`) are a folder each, and an import points down only. The picture is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
+- **The rules hold no SQL.** `grant`, `spend` and the holds read as decisions: was this key used, how much is free, refuse or write. The statements they run are small named steps in `app/database/writes.ts`. The rule still decides the order of the steps, and still opens the one write transaction around them.
+- **The linter holds the layers**, not a habit. SQL or a transaction outside `app/database/` is an error; so is an import that points up, and a call of the write steps from anywhere but the rules. Each of these was tried once by breaking it on purpose.
+- **Reads skip the rules.** A loader calls `app/database/reads.ts` itself. A read has no rule to pass, and functions that only hand a call on would be a layer for its own sake.
+- **No interface around the database.** The rules call the write steps as plain functions. There is one database and the tests run on a real SQLite; a second implementation would be the reason for an interface, and there is none.
+- **It started as one folder.** The first version kept each rule and its SQL in one file, which reads from top to bottom in one place. It was changed when that folder held rules, SQL, the tables and the sample data side by side and no name said which was which. The move changed no behaviour: the steps that carry the two rules were moved word for word, and a fixed list of 38 requests, covering every answer the app gives, got the same answers before and after.
+- **What it costs.** A spend is now read across two files. And a few steps in `writes.ts` have one caller, which this project otherwise avoids; they are there because that is where SQL lives.
+
 ### SQLite
 
 No database server to install, on a laptop or on a host: `pnpm install && pnpm dev` is the whole set-up. The two rules do not depend on the engine: SQLite has transactions, a rule that a number is never below zero, and a rule that a pair of values exists once.
