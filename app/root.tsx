@@ -11,6 +11,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { useLiveUpdates } from "./lib/live-updates";
 
 export const meta: Route.MetaFunction = () => [{ title: "Token credits" }];
 
@@ -88,6 +89,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  // Every screen reads its data again when the server says something changed.
+  useLiveUpdates();
   return <Outlet />;
 }
 
