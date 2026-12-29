@@ -242,8 +242,10 @@ test("walkLines gives every line, oldest first within each user", () => {
   ]);
 });
 
-test("inOneRead gives back what its steps return", () => {
+test("inOneRead runs its steps inside one transaction, and gives back what they return", () => {
   seedIfEmpty(db);
 
+  expect(db.inTransaction).toBe(false);
+  expect(inOneRead(db, () => db.inTransaction)).toBe(true);
   expect(inOneRead(db, () => listBalances(db).length)).toBe(5);
 });

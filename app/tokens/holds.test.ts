@@ -398,6 +398,28 @@ describe("more about keys and holds", () => {
       spend(db, { userId: SARA, amount: 10, key: K2, note: null }),
     ).toThrow(/no spend line/);
   });
+
+  test("settling a hold whose user is gone is a fault, and it is loud: nothing is closed or charged", () => {
+    hold(db, { userId: SARA, amount: 50, key: K1, note: null });
+    // Made by hand, with the database's own rule switched off: it refuses
+    // removing a user that still has lines and holds.
+    db.pragma("foreign_keys = OFF");
+    db.prepare("DELETE FROM users WHERE id = ?").run(SARA);
+
+    expect(() =>
+      settle(db, { userId: SARA, holdId: 1, amount: 10, key: K2 }),
+    ).toThrow(/has a hold but does not exist/);
+    expect(db.prepare("SELECT state FROM holds WHERE id = 1").get()).toEqual({
+      state: "open",
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) AS spends FROM transactions WHERE kind = 'spend'",
+        )
+        .get(),
+    ).toEqual({ spends: 0 });
+  });
 });
 
 describe("a request that is not well made is refused, and nothing is written", () => {
