@@ -40,13 +40,18 @@ app/tokens/      the token rules: a plain module with no framework in it
   reconcile.ts   checkBalances(): do the kept balances match the history; reads only
   seed.ts        the five users and their sample lines
 app/routes/      one file per screen: loader, action, component; check.ts has no screen,
-                 it answers "Run the check"
+                 it answers "Run the check"; changes.ts has none either, it is the line
+                 (server-sent events) on which every open page hears "changed"
 app/components/  parts shared by the screens; each carries its own Tailwind classes
 app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words),
                  check.ts (the words of the check's result), optimistic.ts (the balance
-                 the page expects while a request is on its way; a guess, never a rule)
+                 the page expects while a request is on its way; a guess, never a rule),
+                 live-updates.ts (the page's end of the line: on "changed" it reads its
+                 data again; the line carries no data)
 app/db.server.ts the app's one database connection
 app/rate-limit.server.ts  the hosted demo's limit on grants and spends per address
+app/changes.server.ts     who is listening for "changed"; the action announces after a
+                 grant or a spend was written. In memory: one copy of the server
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
 design/          the approved look, as plain HTML pages with every value inline
