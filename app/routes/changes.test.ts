@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { announce, hangUpAll, listening } from "~/changes.server";
+import { announce, hangUpAll, listening } from "~/server/changes.server";
 
 import { HEARTBEAT_MS, loader } from "./changes";
 

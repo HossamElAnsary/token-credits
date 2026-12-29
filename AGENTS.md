@@ -51,11 +51,12 @@ app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, wo
                  intent.ts (what the admin decided, as the form fields that carry it),
                  live-updates.ts (the page's end of the line: on "changed" it reads its
                  data again; the line carries no data)
-app/db.server.ts the app's one database connection
-app/rate-limit.server.ts  the hosted demo's limit on grants and spends per address
-app/requests.server.ts    from the form a page sends to the token rule it names
-app/changes.server.ts     who is listening for "changed"; the action announces after a
-                 grant or a spend was written. In memory: one copy of the server
+app/server/      between a screen and the rules; ".server" keeps a file out of the browser
+  db.server.ts          the app's one database connection
+  requests.server.ts    from the form a page sends to the token rule it names
+  rate-limit.server.ts  the hosted demo's limit on grants and spends per address
+  changes.server.ts     who is listening for "changed"; the action announces after a
+                        grant or a spend was written. In memory: one copy of the server
 app/app.css      Tailwind and the design's values in @theme
 app/root.tsx     the shell around every screen
 design/          the approved look, as plain HTML pages with every value inline
@@ -66,7 +67,7 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 
 ## Rules that must hold
 
-1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
+1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/server/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
 2. **A balance changes only inside `writeLine()` in `rules.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
 3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.

@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from "vitest";
 
 import { runRequest } from "./requests.server";
-import { type Db, open } from "./tokens/db";
-import { seedUsers } from "./tokens/seed";
+import { type Db, open } from "~/tokens/db";
+import { seedUsers } from "~/tokens/seed";
 
 const SARA = 1;
 let db: Db;

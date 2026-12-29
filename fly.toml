@@ -11,7 +11,7 @@ primary_region = "fra"
   # The SQLite file lives on the disk mounted below, so it survives a restart
   # and a new deploy.
   DATABASE_PATH = "/data/tokens.db"
-  # Grants and spends allowed per address per minute (app/rate-limit.server.ts).
+  # Grants and spends allowed per address per minute (app/server/rate-limit.server.ts).
   RATE_LIMIT_PER_MINUTE = "30"
 
 [mounts]

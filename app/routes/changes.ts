@@ -1,4 +1,4 @@
-import { isClosing, subscribe } from "~/changes.server";
+import { isClosing, subscribe } from "~/server/changes.server";
 
 /** A quiet line sends a sign of life this often, so no proxy on the way closes it as idle. */
 export const HEARTBEAT_MS = 25_000;

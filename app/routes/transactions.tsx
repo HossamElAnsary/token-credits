@@ -6,7 +6,7 @@ import { HistoryTable } from "~/components/HistoryTable";
 import { Message } from "~/components/Message";
 import { PageHeading, Panel } from "~/components/Panel";
 import { Pager } from "~/components/Pager";
-import { db } from "~/db.server";
+import { db } from "~/server/db.server";
 import { messageForCheck } from "~/lib/check";
 import {
   listTransactions,

@@ -4,7 +4,7 @@ import { PageHeading, Panel } from "~/components/Panel";
 import { Pager } from "~/components/Pager";
 import { NUMBER, RowHeader, Rows, Table, Td, Th } from "~/components/Table";
 import { When } from "~/components/When";
-import { db } from "~/db.server";
+import { db } from "~/server/db.server";
 import { signed, tokens } from "~/lib/format";
 import { listUsers, parsePage } from "~/tokens/read";
 
