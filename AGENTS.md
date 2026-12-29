@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-A small full-stack app for managing users' token balances: grant, spend, balance and history. What it is and how to run it: [`README.md`](README.md). Why it is built this way: [`NOTES.md`](NOTES.md). Read both before changing anything.
+A small full-stack app for managing users' token balances: grant, spend, hold, balance and history. What it is and how to run it: [`README.md`](README.md). Why it is built this way: [`NOTES.md`](NOTES.md). Read both before changing anything.
 
 ## Commands
 
@@ -32,11 +32,13 @@ One test file: `pnpm test app/tokens/rules.test.ts`.
 
 ```
 app/tokens/      the token rules: a plain module with no framework in it
-  schema.sql     two tables and the database's own four rules
+  schema.sql     three tables and the database's own seven rules
   db.ts          open(): the connection and its settings
   checks.ts      what a valid amount, key and note are (pure; the browser may import it)
-  rules.ts       grant() and spend(): the only place a balance changes
-  read.ts        balances, histories, one page of a table
+  rules.ts       grant() and spend(), and the steps holds share with them (one write, the
+                 key, the held tokens); writeLine() is the only place a balance changes
+  holds.ts       hold(), settle() and release(): tokens set aside now, charged later
+  read.ts        balances, histories, open holds, one page of a table
   reconcile.ts   checkBalances(): do the kept balances match the history; reads only
   seed.ts        the five users and their sample lines
 app/routes/      one file per screen: loader, action, component; check.ts has no screen,
@@ -46,10 +48,12 @@ app/components/  parts shared by the screens; each carries its own Tailwind clas
 app/lib/         format.ts (numbers on a screen), answer.ts (status, waiting, words),
                  check.ts (the words of the check's result), optimistic.ts (the balance
                  the page expects while a request is on its way; a guess, never a rule),
+                 intent.ts (what the admin decided, as the form fields that carry it),
                  live-updates.ts (the page's end of the line: on "changed" it reads its
                  data again; the line carries no data)
 app/db.server.ts the app's one database connection
 app/rate-limit.server.ts  the hosted demo's limit on grants and spends per address
+app/requests.server.ts    from the form a page sends to the token rule it names
 app/changes.server.ts     who is listening for "changed"; the action announces after a
                  grant or a spend was written. In memory: one copy of the server
 app/app.css      Tailwind and the design's values in @theme
@@ -62,8 +66,8 @@ Dockerfile, fly.toml  the hosted demo: the image, and the host's settings (one m
 
 ## Rules that must hold
 
-1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action reads the form, calls `grant` or `spend`, and shows the outcome. No token rule is written in a route.
-2. **A balance changes only inside `apply()` in `rules.ts`**, inside one write transaction opened with `.immediate()`. Do not write to `users.balance` or to `transactions` anywhere else.
+1. **`app/tokens/` imports nothing from `react-router`, `react` or `app/routes/`.** A route's action hands the form to a token rule (`runRequest()` in `app/requests.server.ts` picks it) and shows the outcome. No token rule is written in a route.
+2. **A balance changes only inside `writeLine()` in `rules.ts`**, called inside one write transaction (`inOneWrite()`, opened with `.immediate()`). Do not write to `users.balance` or to `transactions` anywhere else. A hold changes no balance: it lowers the free tokens (the balance minus the open holds), and only its settle charges, through `writeLine()`.
 3. **History lines are only added.** Never update or delete a row of `transactions`; two triggers in `schema.sql` refuse it. The check in `reconcile.ts` reports a difference and repairs nothing.
 4. **The idempotency key never reaches a screen**, and no loader returns it.
 5. **Tests first for anything in `app/tokens/`**: write the test, watch it fail, then write the code. Tests use a real SQLite database (`open(":memory:")`), never a mock of it.

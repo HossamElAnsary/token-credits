@@ -45,6 +45,8 @@ As this app runs today (one server process, one connection, and a database drive
 
 Opened the ordinary way (deferred), a transaction that reads first and writes later is still safe from overspending, but it fails with a "busy" error whenever another write got in between, instead of waiting for its turn.
 
+Holds, described further down, change the rule's words and nothing else about it: "more than they have" becomes "more than they have free".
+
 ### Rule two: the same spend is never charged twice
 
 Every spend carries an **idempotency key**, and the server charges a key once.
@@ -84,13 +86,29 @@ It **reports and repairs nothing**. A difference means a fault or a hand edit, a
 
 The word has wider meanings, which this app does not need: comparing with a second system (a payment provider's records), and double entry, where every movement has two sides that must add up to zero. Both are under "with more time".
 
+### Holds: tokens set aside now, charged later
+
+A hold reserves tokens before the real amount is known. A job is about to start and 60 tokens are set aside for it; when it ends, the hold is **settled** for what the job really used, or **released** if it used nothing. The admin's three buttons (Hold, Settle, Release) stand in for the product doing this, as Spend does.
+
+- **Rule one changes its words.** A user can never spend, or hold, more than is **free**: the balance minus the open holds. That is all a hold does. It changes no balance and writes no history line; the balance box says "50 held · 20 free".
+- **A settle charges at most the amount held**, from 1 up to it, and the rest is free again. So a settle never fails for lack of tokens: what is held could not be spent in between. Allowing more than the hold would bring back a refusal at the worst moment, when the work is already done.
+- **Only the charge is history.** A settle writes one ordinary spend line, with the hold's note, through the same function as every other spend. A release writes none. The history still holds only what changed the balance, so it still explains the balance, and the check did not have to change.
+- **A hold does not expire.** It stays until it is settled or released. A real system needs an end date, or the tokens stay locked for ever when the caller never comes back; that is under "with more time".
+- **The data: a third table, `holds`.** Amount, state (open, settled, released), the key that placed it and the key that closed it. Nothing was added to the two older tables, so a database file from before holds needs no migration: the table is made when the file is opened, and a test opens such a file. How much is held is added up from the open holds when it is needed, not kept as a number: a kept number would be one more thing that can disagree.
+- **One write each, with a key each.** Placing, settling and releasing are each one write transaction, opened for writing at once, like a spend: the key first, then the free tokens or the hold's state, then the write.
+- **A hold is its own guard against being charged twice:** it is closed once. A second settle with the same key gets the first answer again; with another key it is told the hold is closed (status 409). Seen in two browsers: one released a hold while the other had its settle confirmation open, and the second got "This hold was already released. Nothing was done."
+- **A key exists once per user, whatever it was used for.** The key of a hold cannot come back as a spend, and the key of a settle cannot come back as a plain spend of the same amount. The settle's spend line carries the settle's key, and that is also what ties the line to its hold.
+- **Three more nets in the database.** A new open hold must fit into what the balance still covers; a balance never goes below the open holds; a hold is closed once, its amount never changes, and it is never deleted. As with the first four, normal running never triggers them.
+- **On the page** a hold takes the same path as a spend: a confirmation first, one key per decision, one request at a time, "No answer" with "Try again". The settle's confirmation asks how much to charge. A lost settle was tried in a browser: the page said "No answer", "Try again" said "Done", and the history had one line.
+- **What it costs.** Rule one now reads two things, the balance and the open holds, and every part that said "has" had to learn "has free": the refusal's words and the confirmation. And three more requests that each need a key.
+
 ### From the page: a confirmation, one key per decision, and "no answer"
 
 - **A confirmation first.** "Spend" and "Grant" send nothing. They check the amount in the browser (the same check the server runs again) and open a confirmation that shows the balance before and after. Only "Confirm" sends.
 - **The key is made when the confirmation opens**, in the browser (`crypto.randomUUID()`), one per decision. A double click, a lost answer and "Try again" all send that same key, and the server charges a key once. The key is never shown.
 - **"No answer" means "the result is not known".** The browser waits 10 seconds. A request that fails and a request that takes longer both become the amber "No answer" message, because in both cases the server may or may not have done the work. "Try again" sends the same request with the same key: if the first one was charged, the server answers from the line it already wrote. This was tried in a browser by letting a spend reach the server and then failing every request: the page said "No answer", "Try again" said "Done", and the history had one line.
 - **One request at a time.** While a request is on its way, or ended in "No answer", the two forms wait and the only way on is "Try again". Without that, the admin could press "Spend" again for the same thing, get a second key, and be charged twice if the first request had gone through. A review found exactly this, and it is closed.
-- **A refusal is an answer, not an error.** The action returns the outcome with a matching HTTP status (200 done, 409 refused, 400 a bad amount, key or note, 422 a key used for another request, 404 no such user, 503 busy), and the page shows it as a message.
+- **A refusal is an answer, not an error.** The action returns the outcome with a matching HTTP status (200 done, 409 refused or a hold already closed, 400 a bad amount, key or note, 422 a key used for another request, 404 no such user or hold, 503 busy), and the page shows it as a message.
 - **After every answer from the server the page reads its data again.** The framework skips that after a 4xx answer, so the route asks for it (`shouldRevalidate`): a refusal is exactly when the page is out of date, because someone else spent first. The message uses the server's numbers, not the page's. After "No answer" the page does not read again: the network may be down, and a failed read would replace the page, and the key it holds, with the error page. The news may still come a moment later over the live line, described below.
 - **Limits.** The page remembers the key only while it is open: a reload while waiting loses it, and the history then shows whether the spend went through. A request that got "No answer" is not cancelled; it may still finish on the server.
 
@@ -103,6 +121,7 @@ On "Confirm" the confirmation closes and the balance already shows the number th
 - **Anything else is the rollback.** Refused, busy, not valid: the grey number goes at once and the page shows what the server has. It is seen when someone else spent first: the page expected 10, the server refused, the balance becomes 5.
 - **"No answer":** the number goes back too. The page only guesses while a request is on its way; once it has stopped waiting it does not know, and says so with "No answer". "Try again" shows the grey number again, still counted from the balance at "Confirm": if the spend had gone through and the page has learnt of it meanwhile, counting from the balance on the screen would take the spend off twice. A browser run showed exactly that (70, 65, then a grey 60), before this was changed.
 - **A spend the page can already see is too large** shows no number below zero. The confirmation has said "not enough tokens"; the server still gets the request and refuses it.
+- **A grant and a spend only.** A hold, a settle and a release wait for the server's answer; their buttons wait meanwhile.
 - The price: for the length of one request the screen shows a number that may be taken back. On a fast server that is a blink. It is worth it when the server is slow, which is when a screen that does nothing feels broken.
 
 ### Live updates: every open page follows every change
@@ -143,11 +162,13 @@ The hosted demo is public and has no login, so anyone with the link can grant an
 
 Tailwind is what the framework's own starter and templates ship, so the set-up is the one a React Router developer expects. The design's colours, typefaces and sizes are named once in `@theme` in `app/app.css`, and Tailwind's own palette is switched off, so a class can only use a colour the design has. Long lists of classes live in small components (`app/components/`), not in the screens.
 
-Three things differ from the design pages. A history line shows the date with the time ("28 Dec, 10:15", in the browser's time zone), because a history runs over more than one day; to give that room, the history column on a user's page is the wider of the two. The design's state "while the request is on its way: both buttons wait" is gone: the confirmation no longer stays open while waiting, the grey balance took its place. And the balance box has 24px of room above and below instead of 20, for the word under the number.
+Holds came after the design pages and have none: the line under the balance, the "Hold tokens" form, the "Open holds" list and its two confirmations are built from the parts the other screens already use.
+
+Three more things differ from the design pages. A history line shows the date with the time ("28 Dec, 10:15", in the browser's time zone), because a history runs over more than one day; to give that room, the history column on a user's page is the wider of the two. The design's state "while the request is on its way: both buttons wait" is gone: the confirmation no longer stays open while waiting, the grey balance took its place. And the balance box has 24px of room above and below instead of 20, for the word under the number.
 
 ## The tests
 
-The tests cover the token rules, the check, the database's own rules, the rate limiter, both halves of the live line (the server's, and the page's with a stand-in for the browser) and the small helpers behind the page (how a number is written, what the page does with an answer, the balance it expects while waiting, and the words of the check's result). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, two separate browsers, a server restarted under an open page, a busy database. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
+The tests cover the token rules, holds among them, the check, the database's own rules, the rate limiter, both halves of the live line (the server's, and the page's with a stand-in for the browser) and the small helpers behind the page (how a number is written, what the page does with an answer, the balance it expects while waiting, and the words of the check's result). The screens themselves were checked in a real browser, driven by a script: every message, the lost answer, two tabs, two separate browsers, a server restarted under an open page, a busy database, a hold from placing to settling and releasing. Those runs are not kept as tests. The app has no buttons that play the awkward cases (send it twice, lose the answer, two spends at once), because a real credits system has none; the tests are where those cases can be seen.
 
 One test uses two connections to the same database file. It shows the mechanism rule one rests on: while one write is open, the other waits its limit and writes nothing; once they take turns, the second reads the balance the first one left and is refused. What one thread cannot show is two spends at the very same instant; that part is SQLite's own guarantee of a single writer.
 
@@ -164,6 +185,8 @@ The limits are described; no figure is given, because nothing was measured.
 ## With more time
 
 - **Keep the refusals too**, in a second table, so that a key always gets the same answer, a refusal included.
+- **A hold that expires.** An end date on the hold; a hold past it no longer counts as held and can no longer be settled. The age can be checked when the hold is read, so no background job is needed.
+- **Holds in the check, and in the grey guess.** The check could also report a settled hold without its spend line. The balance box could show the held and free numbers it expects while a hold is on its way.
 - **The check on a timer**, with an alert, instead of a button somebody must remember to press. And its wider meanings: comparing with a second system's records, and double entry, where tokens move between accounts and every movement adds up to zero.
 - **Live updates for several copies of the server, and for many pages.** A shared channel that every copy listens to (PostgreSQL has one built in), and a line that says which user changed, so a page reads only when its own data did.
 - **The screens under test.** The browser runs described above, kept as automated tests.
